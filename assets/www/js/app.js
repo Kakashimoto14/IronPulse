@@ -73,28 +73,45 @@
   }
 
 
+  function buildPhysiqueStripHtml(prefix) {
+    var curPhys = (root.IronPulse3D && root.IronPulse3D.getGlobalPhysique()) || state.profile.discipline || 'aesthetics';
+    var morphs = (root.IronPulse3D && root.IronPulse3D.PHYSIQUE_MORPHS) || {};
+    var order = ['aesthetics', 'strength', 'mass', 'armwrestling', 'calisthenics', 'athletic', 'combat', 'powerbuilding'];
+    return '<div class="physique-strip" id="' + prefix + '-physique-strip">' +
+      order.map(function (k) {
+        var m = morphs[k] || { short: k };
+        var isActive = curPhys === k;
+        var isPlan = state.profile.discipline === k;
+        return '<button type="button" class="physique-chip btn-tactile ' + (isActive ? 'active' : '') + '" data-' + prefix + '-phys="' + k + '">' +
+          (isPlan ? '<span class="physique-dot"></span>' : '') + esc(m.short || m.label) +
+        '</button>';
+      }).join('') +
+    '</div>';
+  }
+
   function build3DExplorerHtml(prefix) {
     var stMode = (root.IronPulse3D && root.IronPulse3D.getGlobalStyle()) || 'sculpt';
     var bgMode = (root.IronPulse3D && root.IronPulse3D.getGlobalBackdrop()) || 'dark';
     return '<div class="explorer-3d-stage ' + (bgMode === 'light' ? 'studio-light' : '') + '">' +
       '<canvas id="' + prefix + '-3d-canvas"></canvas>' +
-      '<div class="orbit-hint">↻ DRAG 360° • PINCH ZOOM • TAP</div>' +
-      '<button type="button" class="cam-pill" data-' + prefix + '-bg style="position:absolute;top:10px;right:10px;background:rgba(9,10,14,0.72);color:#F8FAFC;border:1px solid rgba(255,255,255,0.12);">' + (bgMode === 'light' ? 'DARK BG' : 'STUDIO BG') + '</button>' +
+      '<div class="orbit-hint">↻ Drag 360° · Pinch · Tap Muscle</div>' +
+      '<button type="button" class="cam-pill" data-' + prefix + '-bg style="position:absolute;top:10px;right:10px;background:rgba(7,8,11,0.72);color:#F5F7FA;border:1px solid rgba(255,255,255,0.12);">' + (bgMode === 'light' ? 'Dark' : 'Studio') + '</button>' +
       '<div class="cam-bar-3d">' +
         '<div class="cam-pill-group">' +
-          '<button type="button" class="cam-pill active" data-' + prefix + '-cam="0">FRONT</button>' +
+          '<button type="button" class="cam-pill active" data-' + prefix + '-cam="0">Front</button>' +
           '<button type="button" class="cam-pill" data-' + prefix + '-cam="36">3/4</button>' +
-          '<button type="button" class="cam-pill" data-' + prefix + '-cam="180">BACK</button>' +
+          '<button type="button" class="cam-pill" data-' + prefix + '-cam="180">Back</button>' +
         '</div>' +
         '<div class="cam-pill-group">' +
-          '<button type="button" class="cam-pill ' + (stMode === 'sculpt' ? 'active' : '') + '" data-' + prefix + '-style="sculpt">SCULPT</button>' +
-          '<button type="button" class="cam-pill ' + (stMode === 'athlete' ? 'active' : '') + '" data-' + prefix + '-style="athlete">SKIN</button>' +
+          '<button type="button" class="cam-pill ' + (stMode === 'sculpt' ? 'active' : '') + '" data-' + prefix + '-style="sculpt">Sculpt</button>' +
+          '<button type="button" class="cam-pill ' + (stMode === 'athlete' ? 'active' : '') + '" data-' + prefix + '-style="athlete">Skin</button>' +
         '</div>' +
       '</div>' +
-    '</div>';
+    '</div>' +
+    buildPhysiqueStripHtml(prefix);
   }
 
-  function mount3DExplorer(prefix, fatigue, selectedMuscle, onPick) {
+  function mount3DExplorer(prefix, fatigue, selectedMuscleOrFn, onPick) {
     var cv = document.getElementById(prefix + '-3d-canvas');
     if (!cv || !root.IronPulse3D) return;
     var scene = root.IronPulse3D.create3DScene(cv, {
@@ -104,10 +121,12 @@
       initialDist: 3.75,
       targetY: 0.90,
       getConfig: function () {
+        var sel = typeof selectedMuscleOrFn === 'function' ? selectedMuscleOrFn() : selectedMuscleOrFn;
         return {
           sex: state.profile.sex,
+          physique: root.IronPulse3D.getGlobalPhysique() || state.profile.discipline,
           fatigueMap: fatigue,
-          selectedMuscle: selectedMuscle
+          selectedMuscle: sel
         };
       },
       onPickMuscle: function (mId) {
@@ -133,12 +152,20 @@
           Native.vibrateLight();
         };
       });
+      document.querySelectorAll('[data-' + prefix + '-phys]').forEach(function (btn) {
+        btn.onclick = function () {
+          document.querySelectorAll('[data-' + prefix + '-phys]').forEach(function (x) { x.classList.remove('active'); });
+          btn.classList.add('active');
+          root.IronPulse3D.setGlobalPhysique(btn.getAttribute('data-' + prefix + '-phys'));
+          Native.vibrateLight();
+        };
+      });
       var bgBtn = document.querySelector('[data-' + prefix + '-bg]');
       if (bgBtn) {
         bgBtn.onclick = function () {
           var nextBg = root.IronPulse3D.getGlobalBackdrop() === 'light' ? 'dark' : 'light';
           root.IronPulse3D.setGlobalBackdrop(nextBg);
-          bgBtn.textContent = nextBg === 'light' ? 'DARK BG' : 'STUDIO BG';
+          bgBtn.textContent = nextBg === 'light' ? 'Dark' : 'Studio';
           Native.vibrateLight();
         };
       }
@@ -147,8 +174,12 @@
 
   function syncTopBar() {
     var disc = Data.DISCIPLINES[state.profile.discipline] || Data.DISCIPLINES.strength;
+    var split = (Builder.SPLIT_STYLES && Builder.SPLIT_STYLES[state.profile.splitStyle || 'auto']) || { short: 'Smart' };
     var sub = document.getElementById('top-discipline-label');
-    if (sub) sub.textContent = disc.short + ' • ' + state.profile.daysPerWeek + 'D/WK';
+    if (sub) sub.textContent = disc.name + ' · ' + state.profile.daysPerWeek + 'd/wk';
+    if (root.IronPulse3D && root.IronPulse3D.setGlobalPhysique) {
+      root.IronPulse3D.setGlobalPhysique(state.profile.discipline || 'aesthetics');
+    }
     var mBtn = document.getElementById('btn-model-male');
     var fBtn = document.getElementById('btn-model-female');
     if (mBtn && fBtn) {
@@ -472,11 +503,12 @@
     }
     var days = state.program.days;
     var dayIdx = Math.min(state.selectedDayIndex || 0, days.length - 1);
-    var day = days[dayIdx];
+    var baseDay = days[dayIdx];
+    var dailyMode = state.dailyMode || 'standard';
+    var day = Builder.adaptDayForSession ? Builder.adaptDayForSession(baseDay, dailyMode) : baseDay;
     var fatigue = Prog.computeMuscleFatigue(state.sessions, Data.EXERCISE_MAP, Date.now(), state.profile.recoveryMode);
     var deloadAlert = Prog.shouldSuggestDeload(state.sessions);
 
-    // Daily hydration/creatine reset
     var tStr = todayStr();
     if (!state.hydration || state.hydration.date !== tStr) {
       state.hydration = { date: tStr, waterCups: 0, creatineTaken: false };
@@ -492,50 +524,69 @@
 
     var resumeBanner = state.activeWorkout
       ? '<div class="plate plate-amber stagger-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
-          '<div><div class="h-kicker" style="color:var(--signal-amber);">IN-PROGRESS SESSION SAVED</div>' +
+          '<div><div class="h-kicker" style="color:var(--signal-amber);">Session in progress</div>' +
           '<div class="h-section">' + esc(state.activeWorkout.title) + '</div></div>' +
-          '<button type="button" id="btn-resume-active" class="btn btn-primary btn-sm btn-tactile">RESUME</button>' +
+          '<button type="button" id="btn-resume-active" class="btn btn-primary btn-sm btn-tactile">Resume</button>' +
         '</div>'
       : '';
 
     var deloadHtml = deloadAlert
-      ? '<div class="plate plate-amber stagger-item"><div class="h-kicker" style="color:var(--signal-amber);">AUTOREGULATION ADVISORY</div>' +
-        '<div style="font-size:13px;margin-top:4px;">High cumulative CNS strain detected over recent sessions. Consider a 1-week Deload (same loads, 40% fewer sets).</div></div>'
+      ? '<div class="plate plate-amber stagger-item"><div class="h-kicker" style="color:var(--signal-amber);">Autoregulation Advisory</div>' +
+        '<div style="font-size:13px;margin-top:4px;color:var(--ink-dim);">High cumulative fatigue detected. Switch today to <strong>Recovery</strong> mode or take a 1-week deload.</div></div>'
       : '';
 
     var dayStripHtml = '<div class="day-strip">' + days.map(function (d, idx) {
       return '<button type="button" class="day-pill btn-tactile ' + (idx === dayIdx ? 'active' : '') + '" data-day-idx="' + idx + '">' +
-        '<div class="day-pill-num">DAY ' + d.dayNumber + '</div>' +
+        '<div class="day-pill-num">Day ' + d.dayNumber + '</div>' +
         '<div class="day-pill-name">' + esc(d.title.split(' ')[0]) + '</div>' +
       '</button>';
     }).join('') + '</div>';
 
+    var modes = (Builder.DAILY_MODES) || {
+      standard: { id: 'standard', label: 'Standard' },
+      express_30: { id: 'express_30', label: '30m Express' },
+      low_fatigue: { id: 'low_fatigue', label: 'Recovery' },
+      peak_push: { id: 'peak_push', label: 'Peak Push' }
+    };
+    var adaptHtml = '<div class="adapt-strip">' +
+      ['standard', 'express_30', 'low_fatigue', 'peak_push'].map(function (mk) {
+        var m = modes[mk];
+        return '<button type="button" class="adapt-btn ' + (dailyMode === mk ? 'active' : '') + '" data-adapt-mode="' + mk + '">' + esc(m.label) + '</button>';
+      }).join('') +
+    '</div>';
+
+    // Miller's Law Clean 3-Chunk Exercise Rows
     var exListHtml = day.exercises.map(function (item, idx) {
       var ex = Data.EXERCISE_MAP[item.exerciseId];
       var hist = DB.getExerciseHistory(state, item.exerciseId);
       var rec = Prog.recommendNextTarget(hist, item.repRange, ex.bodyweight, ex.category);
+      var priName = (Data.MUSCLES[ex.primary[0]] || {}).name || ex.primary[0];
       return '<div class="ex-row btn-tactile stagger-item" data-open-ex="' + ex.id + '">' +
-        '<div>' +
+        '<div style="min-width:0;flex:1;">' +
           '<div class="ex-row-title">' + (idx + 1) + '. ' + esc(ex.name) + '</div>' +
-          '<div class="ex-row-meta">' + item.sets + ' SETS × ' + item.repRange[0] + '-' + item.repRange[1] + ' REPS • REST ' + fmtTime(item.rest) + ' • ' + item.tempo + '</div>' +
-          '<div class="badge-row" style="margin-top:6px;">' +
-            '<span class="badge badge-primary">' + esc((Data.MUSCLES[ex.primary[0]] || {}).name || ex.primary[0]) + '</span>' +
-            '<span class="badge badge-olive">' + esc(rec.badge) + '</span>' +
+          '<div class="ex-row-meta">' + item.sets + ' × ' + item.repRange[0] + '–' + item.repRange[1] + ' reps · ' + fmtTime(item.rest) + ' rest</div>' +
+          '<div class="ex-muscle-line">' +
+            '<span class="m-dot"></span><span>' + esc(priName) + '</span>' +
+            '<span style="color:var(--ink-muted);">·</span>' +
+            '<span style="color:var(--signal-olive);">' + esc(rec.badge) + '</span>' +
           '</div>' +
         '</div>' +
-        '<div class="mono" style="font-size:11px;color:var(--signal-crimson);font-weight:800;">TUTOR →</div>' +
+        '<div class="ex-chevron">›</div>' +
       '</div>';
     }).join('');
 
     var upSt = Updater ? Updater.getStatus() : null;
     var updateBanner = (upSt && upSt.state === 'update_available' && upSt.latest)
-      ? '<div class="plate plate-crimson stagger-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--signal-crimson-dim);">' +
-          '<div><div class="h-kicker" style="color:#FF8C96;">⚡ NEW RELEASE AVAILABLE</div>' +
-          '<div class="h-section">IRONPULSE ' + esc(upSt.latest.tag) + '</div>' +
-          '<div class="mono" style="font-size:11px;color:var(--ink-dim);">Installed v' + esc(upSt.currentVersion) + ' → ' + esc(upSt.latest.tag) + '</div></div>' +
-          '<button type="button" id="btn-dash-open-update" class="btn btn-primary btn-sm btn-tactile">UPDATE</button>' +
+      ? '<div class="plate plate-crimson stagger-item" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
+          '<div><div class="h-kicker" style="color:#FF8A80;">Update Available</div>' +
+          '<div class="h-section">IronPulse ' + esc(upSt.latest.tag) + '</div>' +
+          '<div class="mono" style="font-size:11px;color:var(--ink-slate);">v' + esc(upSt.currentVersion) + ' → ' + esc(upSt.latest.tag) + '</div></div>' +
+          '<button type="button" id="btn-dash-open-update" class="btn btn-primary btn-sm btn-tactile">Update</button>' +
         '</div>'
       : '';
+
+    var priFocus = (Builder.PRIORITY_FOCUSES && Builder.PRIORITY_FOCUSES[state.profile.priorityMuscle || 'none']) || null;
+    var splitLabel = (Builder.SPLIT_STYLES && Builder.SPLIT_STYLES[state.profile.splitStyle || 'auto']) || { short: 'Smart' };
 
     main.innerHTML =
       updateBanner +
@@ -544,48 +595,52 @@
       '<div class="plate plate-crimson stagger-item">' +
         '<div class="plate-header">' +
           '<div>' +
-            '<div class="h-kicker">READY TO TRAIN, ' + esc(state.profile.name.toUpperCase()) + '</div>' +
+            '<div class="h-kicker">Ready to train, ' + esc(state.profile.name) + '</div>' +
             '<div class="h-display" style="margin-top:3px;">' + esc(day.title) + '</div>' +
-            '<div style="font-size:13px;color:var(--ink-slate);margin-top:4px;">' + esc(day.focus) + '</div>' +
+            '<div style="font-size:13px;color:var(--ink-slate);margin-top:3px;">' + esc(day.focus) + '</div>' +
           '</div>' +
-          '<span class="badge badge-primary">' + esc(state.program.disciplineName) + '</span>' +
+          '<span class="badge badge-primary">' + esc(splitLabel.short) + '</span>' +
         '</div>' +
         dayStripHtml +
-        '<div style="display:flex;gap:8px;">' +
-          '<button type="button" id="btn-start-session" class="btn btn-primary btn-tactile" style="flex:1;">⚡ START SESSION</button>' +
-          '<button type="button" id="btn-edit-split" class="btn btn-secondary btn-sm btn-tactile" style="min-height:48px;">EDIT SPLIT</button>' +
+        adaptHtml +
+        '<button type="button" id="btn-start-session" class="btn btn-primary btn-full btn-tactile" style="min-height:52px;">Start Session</button>' +
+        '<div class="utility-row">' +
+          '<button type="button" id="btn-tune-plan" class="btn btn-secondary btn-sm btn-tactile">Tune Plan' + (priFocus && priFocus.id !== 'none' ? ' · ' + esc(priFocus.name) : '') + '</button>' +
+          '<button type="button" id="btn-edit-split" class="btn btn-secondary btn-sm btn-tactile">Edit Split</button>' +
         '</div>' +
       '</div>' +
 
       '<div class="stat-grid-3 stagger-item">' +
-        '<div class="stat-cell"><div class="stat-val" style="color:var(--signal-olive);">' + readiness + '%</div><div class="stat-lbl">READINESS</div></div>' +
-        '<div class="stat-cell"><div class="stat-val">' + totalSessions + '</div><div class="stat-lbl">SESSIONS</div></div>' +
-        '<div class="stat-cell"><div class="stat-val" style="color:var(--signal-amber);">' + totalPrs + '</div><div class="stat-lbl">PRs SET</div></div>' +
+        '<div class="stat-cell"><div class="stat-val" style="color:var(--signal-olive);">' + readiness + '%</div><div class="stat-lbl">Readiness</div></div>' +
+        '<div class="stat-cell"><div class="stat-val">' + totalSessions + '</div><div class="stat-lbl">Sessions</div></div>' +
+        '<div class="stat-cell"><div class="stat-val" style="color:var(--signal-amber);">' + totalPrs + '</div><div class="stat-lbl">PRs Set</div></div>' +
       '</div>' +
 
-      '<div class="h-kicker" style="margin:6px 0 8px;">TODAY\'S PRESCRIBED PROTOCOL (' + day.exercises.length + ' MOVEMENTS)</div>' +
+      '<div class="section-bar">' +
+        '<div class="h-kicker">Today\'s Protocol</div>' +
+        '<div class="mono" style="font-size:11px;color:var(--ink-slate);">' + day.exercises.length + ' lifts</div>' +
+      '</div>' +
       exListHtml +
 
-      '<div class="plate stagger-item" style="margin-top:14px;">' +
+      '<div class="plate stagger-item" style="margin-top:16px;">' +
         '<div class="plate-header">' +
-          '<div><div class="h-kicker">LIVE RECOVERY HEATMAP (' + state.profile.sex.toUpperCase() + ')</div><div class="h-section">TAP ANY MUSCLE TO STUDY</div></div>' +
-          '<div class="badge-row"><span class="badge badge-primary">HOT</span><span class="badge badge-secondary">REC</span><span class="badge badge-olive">READY</span></div>' +
+          '<div><div class="h-kicker">3D Physique &amp; Recovery</div><div class="h-section">Target Build Explorer</div></div>' +
+          '<span class="badge badge-primary">' + esc(state.program.disciplineName) + '</span>' +
         '</div>' +
         build3DExplorerHtml('dash') +
       '</div>' +
 
       '<div class="plate stagger-item">' +
-        '<div class="plate-header"><div><div class="h-kicker">DAILY FUEL &amp; RECOVERY</div><div class="h-section">HYDRATION &amp; CREATINE</div></div></div>' +
+        '<div class="plate-header"><div><div class="h-kicker">Daily Fuel</div><div class="h-section">Hydration &amp; Creatine</div></div></div>' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">' +
-          '<div><div class="mono" style="font-size:18px;font-weight:800;">' + state.hydration.waterCups + ' / 10 CUPS</div><div class="stat-lbl">WATER INTAKE</div></div>' +
+          '<div><div class="mono" style="font-size:18px;font-weight:700;">' + state.hydration.waterCups + ' / 10 cups</div><div class="stat-lbl">Water intake</div></div>' +
           '<div style="display:flex;gap:8px;">' +
-            '<button type="button" id="btn-add-water" class="btn btn-secondary btn-sm btn-tactile">+1 CUP</button>' +
-            '<button type="button" id="btn-toggle-creatine" class="btn btn-sm btn-tactile ' + (state.hydration.creatineTaken ? 'btn-primary' : 'btn-secondary') + '">' + (state.hydration.creatineTaken ? '✓ 5G CREATINE' : 'LOG 5G CREATINE') + '</button>' +
+            '<button type="button" id="btn-add-water" class="btn btn-secondary btn-sm btn-tactile">+1 Cup</button>' +
+            '<button type="button" id="btn-toggle-creatine" class="btn btn-sm btn-tactile ' + (state.hydration.creatineTaken ? 'btn-primary' : 'btn-secondary') + '">' + (state.hydration.creatineTaken ? '✓ 5g Creatine' : 'Log 5g') + '</button>' +
           '</div>' +
         '</div>' +
       '</div>';
 
-    // Wire events
     var dashUpBtn = document.getElementById('btn-dash-open-update');
     if (dashUpBtn) dashUpBtn.onclick = function () { Native.vibrateLight(); openUpdateModal(); };
 
@@ -594,6 +649,10 @@
 
     document.getElementById('btn-start-session').onclick = function () {
       startNewWorkoutSession(day);
+    };
+    document.getElementById('btn-tune-plan').onclick = function () {
+      Native.vibrateLight();
+      openProgramTunerModal();
     };
     document.getElementById('btn-edit-split').onclick = function () {
       Native.vibrateLight();
@@ -604,6 +663,15 @@
     main.querySelectorAll('[data-day-idx]').forEach(function (b) {
       b.onclick = function () {
         state.selectedDayIndex = Number(b.getAttribute('data-day-idx'));
+        DB.saveState(state);
+        Native.vibrateLight();
+        renderToday(main);
+      };
+    });
+
+    main.querySelectorAll('[data-adapt-mode]').forEach(function (b) {
+      b.onclick = function () {
+        state.dailyMode = b.getAttribute('data-adapt-mode');
         DB.saveState(state);
         Native.vibrateLight();
         renderToday(main);
@@ -637,47 +705,16 @@
     });
   }
 
-  // --- TAB 2: ANIMATED TUTOR & 40-EXERCISE LIBRARY ---
+  // --- TAB 2: ZERO-STUTTER 3D ANATOMICAL TUTOR & 41-EXERCISE LIBRARY (P0 FIXED!) ---
   function renderTutor(main) {
     stopAllLoops();
     var fatigue = Prog.computeMuscleFatigue(state.sessions, Data.EXERCISE_MAP, Date.now(), state.profile.recoveryMode);
-    var equipFilters = [
-      { id: 'all', label: 'ALL (' + Data.EXERCISES.length + ')' },
-      { id: 'favorites', label: '★ SAVED (' + ((state.favorites || []).length) + ')' },
-      { id: 'gym', label: 'GYM' },
-      { id: 'dumbbell', label: 'DUMBBELL' },
-      { id: 'calisthenics', label: 'CALISTHENICS' },
-      { id: 'bodyweight', label: 'BODYWEIGHT' },
-      { id: 'armwrestling', label: 'ARM WRESTLING' },
-      { id: 'combat', label: 'COMBAT' }
-    ];
-
-    var filtered = Data.EXERCISES.filter(function (ex) {
-      if (tutorEquipFilter === 'favorites') {
-        if ((state.favorites || []).indexOf(ex.id) === -1) return false;
-      } else if (tutorEquipFilter !== 'all' && ex.equipment !== tutorEquipFilter) return false;
-      if (tutorMuscleFilter !== 'all') {
-        var hit = ex.primary.indexOf(tutorMuscleFilter) !== -1 || ex.secondary.indexOf(tutorMuscleFilter) !== -1;
-        if (!hit) return false;
-      }
-      if (tutorSearch.trim()) {
-        var q = tutorSearch.toLowerCase();
-        var inName = ex.name.toLowerCase().indexOf(q) !== -1;
-        var inMusc = ex.primary.concat(ex.secondary).some(function (m) {
-          return ((Data.MUSCLES[m] && Data.MUSCLES[m].name) || m).toLowerCase().indexOf(q) !== -1;
-        });
-        if (!inName && !inMusc) return false;
-      }
-      return true;
-    });
-
-    var activeMuscleLabel = tutorMuscleFilter === 'all' ? 'ALL MUSCLES' : ((Data.MUSCLES[tutorMuscleFilter] || {}).name || tutorMuscleFilter).toUpperCase();
 
     main.innerHTML =
       '<div class="plate stagger-item">' +
         '<div class="plate-header">' +
-          '<div><div class="h-kicker">INTERACTIVE ANATOMICAL EXPLORER</div><div class="h-section">TAP MUSCLE: ' + esc(activeMuscleLabel) + '</div></div>' +
-          (tutorMuscleFilter !== 'all' ? '<button type="button" id="btn-clear-muscle" class="btn btn-secondary btn-sm btn-tactile">CLEAR</button>' : '') +
+          '<div><div class="h-kicker">3D Anatomical Explorer</div><div class="h-section" id="tutor-active-muscle-hdr">All Muscles</div></div>' +
+          '<div id="tutor-clear-wrap"></div>' +
         '</div>' +
         build3DExplorerHtml('tutor') +
       '</div>' +
@@ -686,55 +723,116 @@
         '<input id="tutor-search-input" class="iron-input" type="search" placeholder="Search movement, arm wrestling, chest, delts..." value="' + esc(tutorSearch) + '" />' +
       '</div>' +
 
-      '<div class="chip-scroller">' + equipFilters.map(function (f) {
-        return '<button type="button" class="filter-chip btn-tactile ' + (tutorEquipFilter === f.id ? 'active' : '') + '" data-eq-filter="' + f.id + '">' + f.label + '</button>';
-      }).join('') + '</div>' +
+      '<div class="chip-scroller" id="tutor-equip-chips"></div>' +
+      '<div class="section-bar" style="margin-top:4px;"><div class="h-kicker" id="tutor-count-lbl">Guides</div></div>' +
+      '<div id="tutor-list-wrap"></div>';
 
-      '<div class="h-kicker" style="margin-bottom:8px;">SHOWING ' + filtered.length + ' ANIMATED TUTOR GUIDES</div>' +
-      (filtered.length === 0
-        ? '<div class="plate"><div style="color:var(--ink-slate);">No exercises match that filter. Tap CLEAR to reset.</div></div>'
-        : filtered.map(function (ex) {
-            return '<div class="ex-row btn-tactile" data-open-ex="' + ex.id + '">' +
-              '<div>' +
-                '<div class="ex-row-title">' + esc(ex.name) + '</div>' +
-                '<div class="ex-row-meta">' + ex.equipment.toUpperCase() + ' • TEMPO ' + ex.tempo + ' • REST ' + fmtTime(ex.rest) + '</div>' +
-                '<div class="badge-row" style="margin-top:6px;">' +
-                  ex.primary.map(function (m) { return '<span class="badge badge-primary">' + esc((Data.MUSCLES[m] || {}).name || m) + '</span>'; }).join('') +
-                  ex.secondary.slice(0, 2).map(function (m) { return '<span class="badge badge-secondary">' + esc((Data.MUSCLES[m] || {}).name || m) + '</span>'; }).join('') +
+    // Decoupled <16ms partial updater — NEVER tears down or flashes the WebGL 3D scene!
+    function updateTutorListOnly() {
+      var equipFilters = [
+        { id: 'all', label: 'All (' + Data.EXERCISES.length + ')' },
+        { id: 'favorites', label: '★ Saved (' + ((state.favorites || []).length) + ')' },
+        { id: 'gym', label: 'Gym' },
+        { id: 'dumbbell', label: 'Dumbbell' },
+        { id: 'calisthenics', label: 'Calisthenics' },
+        { id: 'bodyweight', label: 'Bodyweight' },
+        { id: 'armwrestling', label: 'Arm Wrestling' },
+        { id: 'combat', label: 'Combat' }
+      ];
+
+      var filtered = Data.EXERCISES.filter(function (ex) {
+        if (tutorEquipFilter === 'favorites') {
+          if ((state.favorites || []).indexOf(ex.id) === -1) return false;
+        } else if (tutorEquipFilter !== 'all' && ex.equipment !== tutorEquipFilter) return false;
+        if (tutorMuscleFilter !== 'all') {
+          var hit = ex.primary.indexOf(tutorMuscleFilter) !== -1 || ex.secondary.indexOf(tutorMuscleFilter) !== -1;
+          if (!hit) return false;
+        }
+        if (tutorSearch.trim()) {
+          var q = tutorSearch.toLowerCase();
+          var inName = ex.name.toLowerCase().indexOf(q) !== -1;
+          var inMusc = ex.primary.concat(ex.secondary).some(function (m) {
+            return ((Data.MUSCLES[m] && Data.MUSCLES[m].name) || m).toLowerCase().indexOf(q) !== -1;
+          });
+          if (!inName && !inMusc) return false;
+        }
+        return true;
+      });
+
+      var activeMuscleLabel = tutorMuscleFilter === 'all'
+        ? 'Tap any muscle'
+        : ((Data.MUSCLES[tutorMuscleFilter] || {}).name || tutorMuscleFilter);
+
+      var hdr = document.getElementById('tutor-active-muscle-hdr');
+      if (hdr) hdr.textContent = activeMuscleLabel;
+
+      var clrWrap = document.getElementById('tutor-clear-wrap');
+      if (clrWrap) {
+        clrWrap.innerHTML = tutorMuscleFilter !== 'all'
+          ? '<button type="button" id="btn-clear-muscle" class="btn btn-secondary btn-sm btn-tactile">Clear</button>'
+          : '';
+        var clrBtn = document.getElementById('btn-clear-muscle');
+        if (clrBtn) clrBtn.onclick = function () {
+          tutorMuscleFilter = 'all';
+          Native.vibrateLight();
+          updateTutorListOnly();
+        };
+      }
+
+      var chipsEl = document.getElementById('tutor-equip-chips');
+      if (chipsEl) {
+        chipsEl.innerHTML = equipFilters.map(function (f) {
+          return '<button type="button" class="filter-chip btn-tactile ' + (tutorEquipFilter === f.id ? 'active' : '') + '" data-eq-filter="' + f.id + '">' + f.label + '</button>';
+        }).join('');
+        chipsEl.querySelectorAll('[data-eq-filter]').forEach(function (b) {
+          b.onclick = function () {
+            tutorEquipFilter = b.getAttribute('data-eq-filter');
+            Native.vibrateLight();
+            updateTutorListOnly();
+          };
+        });
+      }
+
+      var cntLbl = document.getElementById('tutor-count-lbl');
+      if (cntLbl) cntLbl.textContent = filtered.length + ' Animated 3D Guides';
+
+      var listWrap = document.getElementById('tutor-list-wrap');
+      if (listWrap) {
+        listWrap.innerHTML = filtered.length === 0
+          ? '<div class="plate"><div style="color:var(--ink-slate);font-size:13px;">No exercises match that filter. Clear the muscle or search query to reset.</div></div>'
+          : filtered.map(function (ex) {
+              var priName = (Data.MUSCLES[ex.primary[0]] || {}).name || ex.primary[0];
+              var eqName = ex.equipment.charAt(0).toUpperCase() + ex.equipment.slice(1);
+              return '<div class="ex-row btn-tactile" data-open-ex="' + ex.id + '">' +
+                '<div style="min-width:0;flex:1;">' +
+                  '<div class="ex-row-title">' + esc(ex.name) + '</div>' +
+                  '<div class="ex-row-meta">' + esc(eqName) + ' · Tempo ' + ex.tempo + ' · ' + fmtTime(ex.rest) + '</div>' +
+                  '<div class="ex-muscle-line"><span class="m-dot"></span><span>' + esc(priName) + '</span></div>' +
                 '</div>' +
-              '</div>' +
-              '<div class="mono" style="font-size:11px;color:var(--signal-crimson);font-weight:800;">PLAY ▶</div>' +
-            '</div>';
-          }).join(''));
+                '<div class="ex-chevron">▶</div>' +
+              '</div>';
+            }).join('');
 
-    var clr = document.getElementById('btn-clear-muscle');
-    if (clr) clr.onclick = function () { tutorMuscleFilter = 'all'; renderTutor(main); };
+        listWrap.querySelectorAll('[data-open-ex]').forEach(function (row) {
+          row.onclick = function () {
+            Native.vibrateLight();
+            openExerciseTutorModal(row.getAttribute('data-open-ex'));
+          };
+        });
+      }
+    }
 
     document.getElementById('tutor-search-input').oninput = function (e) {
       tutorSearch = e.target.value;
-      renderTutor(main);
-      var inp = document.getElementById('tutor-search-input');
-      if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      updateTutorListOnly();
     };
 
-    main.querySelectorAll('[data-eq-filter]').forEach(function (b) {
-      b.onclick = function () {
-        tutorEquipFilter = b.getAttribute('data-eq-filter');
-        Native.vibrateLight();
-        renderTutor(main);
-      };
-    });
+    updateTutorListOnly();
 
-    main.querySelectorAll('[data-open-ex]').forEach(function (row) {
-      row.onclick = function () {
-        Native.vibrateLight();
-        openExerciseTutorModal(row.getAttribute('data-open-ex'));
-      };
-    });
-
-    mount3DExplorer('tutor', fatigue, tutorMuscleFilter, function (m) {
+    // Mount 3D WebGL scene ONCE with live reactive getter for tutorMuscleFilter!
+    mount3DExplorer('tutor', fatigue, function () { return tutorMuscleFilter; }, function (m) {
       tutorMuscleFilter = tutorMuscleFilter === m ? 'all' : m;
-      renderTutor(main);
+      updateTutorListOnly();
     });
   }
 
@@ -950,32 +1048,40 @@
     }
   }
 
-  // --- TAB 4: ATHLETE PROFILE & CALIBRATION ---
+  // --- TAB 4: ATHLETE PROFILE & SMART PLAN TUNER ---
   function renderProfile(main) {
+    stopAllLoops();
     var p = state.profile;
     var disc = Data.DISCIPLINES[p.discipline] || Data.DISCIPLINES.strength;
+    var split = (Builder.SPLIT_STYLES && Builder.SPLIT_STYLES[p.splitStyle || 'auto']) || { name: 'Smart Default' };
+    var pri = (Builder.PRIORITY_FOCUSES && Builder.PRIORITY_FOCUSES[p.priorityMuscle || 'none']) || { name: 'Balanced' };
 
     main.innerHTML =
       '<div class="plate plate-crimson stagger-item">' +
         '<div class="plate-header">' +
-          '<div><div class="h-kicker">ATHLETE DOSSIER</div><div class="h-display">' + esc(p.name) + '</div></div>' +
-          '<span class="badge badge-primary">' + p.sex.toUpperCase() + '</span>' +
+          '<div><div class="h-kicker">Athlete Profile</div><div class="h-display">' + esc(p.name) + '</div></div>' +
+          '<span class="badge badge-primary">' + (p.sex === 'female' ? 'Female' : 'Male') + '</span>' +
         '</div>' +
         '<div class="stat-grid-3">' +
-          '<div class="stat-cell"><div class="stat-val">' + p.heightCm + '</div><div class="stat-lbl">HEIGHT CM</div></div>' +
-          '<div class="stat-cell"><div class="stat-val">' + displayWeight(p.weightKg) + '</div><div class="stat-lbl">WEIGHT ' + unitLabel() + '</div></div>' +
-          '<div class="stat-cell"><div class="stat-val">' + p.daysPerWeek + 'D</div><div class="stat-lbl">PER WEEK</div></div>' +
+          '<div class="stat-cell"><div class="stat-val">' + p.heightCm + '</div><div class="stat-lbl">Height (cm)</div></div>' +
+          '<div class="stat-cell"><div class="stat-val">' + displayWeight(p.weightKg) + '</div><div class="stat-lbl">Weight (' + unitLabel() + ')</div></div>' +
+          '<div class="stat-cell"><div class="stat-val">' + p.daysPerWeek + 'd</div><div class="stat-lbl">Per Week</div></div>' +
         '</div>' +
-        '<div style="font-size:13px;color:var(--ink-dim);margin-bottom:10px;"><strong>Protocol:</strong> ' + esc(disc.name) + ' • <strong>Equipment:</strong> ' + esc(p.equipment.toUpperCase()) + ' • <strong>Recovery:</strong> ' + (p.recoveryMode === 'shift' ? 'Shift/Irregular Sleep' : 'Standard Sleep') + '</div>' +
-        '<div style="font-size:12px;color:var(--ink-slate);background:var(--bg-knurl);border:1px solid var(--line-steel);padding:10px;margin-bottom:12px;">' + esc(disc.scienceNote) + '</div>' +
-        '<button type="button" id="btn-recalibrate" class="btn btn-primary btn-full btn-tactile">RE-CALIBRATE WORKOUT PLAN</button>' +
+        '<div style="font-size:13px;color:var(--ink-dim);line-height:1.65;margin-bottom:12px;">' +
+          '<div><strong>Goal &amp; 3D Build:</strong> ' + esc(disc.name) + '</div>' +
+          '<div><strong>Split Style:</strong> ' + esc(split.name) + ' · <strong>Priority:</strong> ' + esc(pri.name) + '</div>' +
+          '<div><strong>Equipment:</strong> ' + esc(p.equipment.charAt(0).toUpperCase() + p.equipment.slice(1)) + ' · <strong>Recovery:</strong> ' + (p.recoveryMode === 'shift' ? 'Shift / Irregular Sleep' : 'Standard Sleep') + '</div>' +
+        '</div>' +
+        '<div style="font-size:12px;color:var(--ink-slate);margin-bottom:14px;">' + esc(disc.scienceNote) + '</div>' +
+        '<button type="button" id="btn-open-tuner-prof" class="btn btn-primary btn-full btn-tactile">Tune Plan &amp; 3D Physique</button>' +
+        '<button type="button" id="btn-recalibrate" class="btn btn-secondary btn-full btn-sm btn-tactile" style="margin-top:8px;">Run Full 6-Step Calibration</button>' +
       '</div>' +
 
       '<div class="plate stagger-item">' +
-        '<div class="plate-header"><div><div class="h-kicker">BODYWEIGHT CHECK-IN</div><div class="h-section">LOG CURRENT WEIGHT</div></div></div>' +
+        '<div class="plate-header"><div><div class="h-kicker">Bodyweight Check-In</div><div class="h-section">Log Current Weight</div></div></div>' +
         '<div style="display:flex;gap:8px;">' +
           '<input id="inp-log-bw" class="iron-input mono" type="number" step="0.1" value="' + displayWeight(p.weightKg) + '" />' +
-          '<button type="button" id="btn-save-bw" class="btn btn-secondary btn-tactile" style="flex:0 0 110px;">UPDATE</button>' +
+          '<button type="button" id="btn-save-bw" class="btn btn-secondary btn-tactile" style="flex:0 0 110px;">Update</button>' +
         '</div>' +
       '</div>' +
 
@@ -984,14 +1090,18 @@
       '</div>' +
 
       '<div class="plate stagger-item">' +
-        '<div class="plate-header"><div><div class="h-kicker">OFFLINE DATA PORTABILITY</div><div class="h-section">BACKUP &amp; RESTORE</div></div></div>' +
+        '<div class="plate-header"><div><div class="h-kicker">Offline Data Portability</div><div class="h-section">Backup &amp; Restore</div></div></div>' +
         '<div style="display:flex;gap:8px;margin-bottom:10px;">' +
-          '<button type="button" id="btn-export-json" class="btn btn-secondary btn-sm btn-tactile" style="flex:1;">EXPORT JSON</button>' +
-          '<button type="button" id="btn-import-json" class="btn btn-secondary btn-sm btn-tactile" style="flex:1;">IMPORT JSON</button>' +
+          '<button type="button" id="btn-export-json" class="btn btn-secondary btn-sm btn-tactile" style="flex:1;">Export JSON</button>' +
+          '<button type="button" id="btn-import-json" class="btn btn-secondary btn-sm btn-tactile" style="flex:1;">Import JSON</button>' +
         '</div>' +
-        '<div class="mono" style="font-size:11px;color:var(--ink-slate);">IronPulse v' + esc(Updater.getCurrentVersion()) + ' (build ' + Updater.getCurrentVersionCode() + ')' + (Updater.getInstalledSigningSha256() ? ' • KEY ' + Updater.getInstalledSigningSha256().slice(0, 8).toUpperCase() : '') + '</div>' +
+        '<div class="mono" style="font-size:11px;color:var(--ink-slate);">IronPulse v' + esc(Updater.getCurrentVersion()) + ' (build ' + Updater.getCurrentVersionCode() + ')' + (Updater.getInstalledSigningSha256() ? ' · Key ' + Updater.getInstalledSigningSha256().slice(0, 8).toUpperCase() : '') + '</div>' +
       '</div>';
 
+    document.getElementById('btn-open-tuner-prof').onclick = function () {
+      Native.vibrateLight();
+      openProgramTunerModal();
+    };
     document.getElementById('btn-recalibrate').onclick = function () {
       Native.vibrateLight();
       openOnboarding(true);
@@ -1012,13 +1122,13 @@
 
     document.getElementById('btn-export-json').onclick = function () {
       var json = Native.exportBackup(state);
-      openSimpleModal('BACKUP EXPORTED', 'JSON PAYLOAD', '<textarea class="iron-input mono" style="height:200px;font-size:11px;">' + esc(json) + '</textarea>');
+      openSimpleModal('Backup Exported', 'JSON Payload', '<textarea class="iron-input mono" style="height:200px;font-size:11px;">' + esc(json) + '</textarea>');
     };
 
     document.getElementById('btn-import-json').onclick = function () {
-      openSimpleModal('RESTORE BACKUP', 'PASTE BACKUP JSON',
+      openSimpleModal('Restore Backup', 'Paste Backup JSON',
         '<textarea id="import-json-area" class="iron-input mono" style="height:180px;font-size:11px;" placeholder="Paste IronPulse JSON backup here..."></textarea>' +
-        '<button type="button" id="btn-confirm-import" class="btn btn-primary btn-full btn-tactile" style="margin-top:10px;">RESTORE DATA</button>'
+        '<button type="button" id="btn-confirm-import" class="btn btn-primary btn-full btn-tactile" style="margin-top:10px;">Restore Data</button>'
       );
       document.getElementById('btn-confirm-import').onclick = function () {
         try {
@@ -1086,28 +1196,28 @@
           '<div class="tutor-stage">' +
             '<div class="tutor-canvas-wrap ' + (bgMode === 'light' ? 'studio-light' : '') + '"><canvas id="modal-tutor-canvas"></canvas>' +
               '<div class="stage-hud-top">' +
-                '<span class="stage-hud-chip"><span class="phase-dot live-dot"></span><span id="modal-phase-lbl">ECCENTRIC</span></span>' +
-                '<span class="stage-hud-chip">' + state.profile.sex.toUpperCase() + ' • ' + ex.tempo + '</span>' +
+                '<span class="stage-hud-chip"><span class="phase-dot live-dot"></span><span id="modal-phase-lbl">Eccentric</span></span>' +
+                '<span class="stage-hud-chip mono">' + ex.tempo + '</span>' +
+              '</div>' +
+              '<div class="cam-bar-3d">' +
+                '<div class="cam-pill-group">' +
+                  '<button type="button" class="cam-pill" data-mcam="front">Front</button>' +
+                  '<button type="button" class="cam-pill active" data-mcam="threeq">3/4</button>' +
+                  '<button type="button" class="cam-pill" data-mcam="side">Side</button>' +
+                '</div>' +
+                '<button type="button" id="modal-bg-btn" class="cam-pill" style="pointer-events:auto;background:rgba(7,8,11,0.76);color:#F5F7FA;border:1px solid rgba(255,255,255,0.12);">' + (bgMode === 'light' ? 'Dark' : 'Studio') + '</button>' +
               '</div>' +
             '</div>' +
             '<div class="tutor-controls">' +
-              '<button type="button" id="modal-play-btn" class="btn btn-secondary btn-sm btn-tactile">PAUSE</button>' +
+              '<button type="button" id="modal-play-btn" class="btn btn-secondary btn-sm btn-tactile">Pause</button>' +
               '<div class="speed-group">' +
-                '<button type="button" class="speed-btn" data-mcam="front">FRONT</button>' +
-                '<button type="button" class="speed-btn active" data-mcam="threeq">3/4</button>' +
-                '<button type="button" class="speed-btn" data-mcam="side">SIDE</button>' +
+                '<button type="button" class="speed-btn" data-spd="0.5">0.5×</button>' +
+                '<button type="button" class="speed-btn active" data-spd="1">1×</button>' +
+                '<button type="button" class="speed-btn" data-spd="1.4">Fast</button>' +
               '</div>' +
               '<div class="speed-group">' +
-                '<button type="button" class="speed-btn ' + (stMode === 'sculpt' ? 'active' : '') + '" data-mstyle="sculpt">3D</button>' +
-                '<button type="button" class="speed-btn ' + (stMode === 'athlete' ? 'active' : '') + '" data-mstyle="athlete">SKIN</button>' +
-              '</div>' +
-            '</div>' +
-            '<div class="tutor-controls" style="padding-top:0;border-top:none;">' +
-              '<button type="button" id="modal-bg-btn" class="btn btn-ghost btn-sm btn-tactile" style="min-height:28px;font-size:10px;">' + (bgMode === 'light' ? 'DARK BG' : 'STUDIO BG') + '</button>' +
-              '<div class="speed-group">' +
-                '<button type="button" class="speed-btn" data-spd="0.5">0.5X</button>' +
-                '<button type="button" class="speed-btn active" data-spd="1">1.0X</button>' +
-                '<button type="button" class="speed-btn" data-spd="1.4">FAST</button>' +
+                '<button type="button" class="speed-btn ' + (stMode === 'sculpt' ? 'active' : '') + '" data-mstyle="sculpt">Sculpt</button>' +
+                '<button type="button" class="speed-btn ' + (stMode === 'athlete' ? 'active' : '') + '" data-mstyle="athlete">Skin</button>' +
               '</div>' +
             '</div>' +
             '<div class="phase-scrubber">' +
@@ -1206,7 +1316,7 @@
         var scrub = document.getElementById('modal-scrubber');
         var pLbl = document.getElementById('modal-phase-lbl');
         var loop = Rig.createTutorLoop(cv, function () {
-          return { exercise: ex, sex: state.profile.sex, opts: { showVectors: true } };
+          return { exercise: ex, sex: state.profile.sex, physique: (root.IronPulse3D && root.IronPulse3D.getGlobalPhysique()) || state.profile.discipline, opts: { showVectors: true } };
         }, function (frame, u) {
           if (pLbl) pLbl.textContent = frame.phase;
           if (scrub && !loop.isPaused()) scrub.value = Math.round(u * 100);
@@ -1216,12 +1326,12 @@
         document.getElementById('modal-play-btn').onclick = function (e) {
           var next = !loop.isPaused();
           loop.setPaused(next);
-          e.target.textContent = next ? 'PLAY' : 'PAUSE';
+          e.target.textContent = next ? 'Play' : 'Pause';
           Native.vibrateLight();
         };
         scrub.oninput = function () {
           loop.setPaused(true);
-          document.getElementById('modal-play-btn').textContent = 'PLAY';
+          document.getElementById('modal-play-btn').textContent = 'Play';
           loop.setProgress(Number(scrub.value) / 100);
         };
         document.querySelectorAll('#modal-body [data-spd]').forEach(function (b) {
@@ -1254,7 +1364,7 @@
             if (!root.IronPulse3D) return;
             var nxt = root.IronPulse3D.getGlobalBackdrop() === 'light' ? 'dark' : 'light';
             root.IronPulse3D.setGlobalBackdrop(nxt);
-            mBg.textContent = nxt === 'light' ? 'DARK BG' : 'STUDIO BG';
+            mBg.textContent = nxt === 'light' ? 'Dark' : 'Studio';
             Native.vibrateLight();
           };
         }
@@ -1431,7 +1541,7 @@
 
     var lastPhase = '';
     var lp = Rig.createTutorLoop(cv, function () {
-      return { exercise: ex, sex: state.profile.sex, opts: { showVectors: true } };
+      return { exercise: ex, sex: state.profile.sex, physique: (root.IronPulse3D && root.IronPulse3D.getGlobalPhysique()) || state.profile.discipline, opts: { showVectors: true } };
     }, function (frame) {
       if (phaseEl) phaseEl.textContent = frame.phase;
       if (state.tempoBeepOn && frame.phase !== lastPhase) {
@@ -2161,6 +2271,133 @@
       FX.emitSetSparks();
       renderTab('progress', true);
     };
+  }
+
+
+  // ============================================================
+  // 4D. SMART LIVE PROGRAM & 3D PHYSIQUE TUNER MODAL (v3.0.0)
+  // ============================================================
+  function openProgramTunerModal() {
+    var draft = {
+      discipline: state.profile.discipline || 'aesthetics',
+      splitStyle: state.profile.splitStyle || 'auto',
+      priorityMuscle: state.profile.priorityMuscle || 'none',
+      daysPerWeek: Number(state.profile.daysPerWeek) || 4,
+      sessionMinutes: Number(state.profile.sessionMinutes) || 60,
+      equipment: state.profile.equipment || 'hybrid',
+      recoveryMode: state.profile.recoveryMode || 'standard'
+    };
+
+    function paintTuner() {
+      var discs = Object.keys(Data.DISCIPLINES).map(function (k) { return Data.DISCIPLINES[k]; });
+      var splits = Object.keys(Builder.SPLIT_STYLES).map(function (k) { return Builder.SPLIT_STYLES[k]; });
+      var pris = Object.keys(Builder.PRIORITY_FOCUSES).map(function (k) { return Builder.PRIORITY_FOCUSES[k]; });
+
+      var html =
+        '<div class="h-kicker" style="margin-bottom:8px;">1. Goal &amp; 3D Target Physique</div>' +
+        '<div class="option-grid" style="margin-bottom:14px;">' +
+          discs.map(function (d) {
+            return '<button type="button" class="option-card btn-tactile ' + (draft.discipline === d.id ? 'selected' : '') + '" data-t-disc="' + d.id + '">' +
+              '<div class="option-card-title">' + esc(d.name) + '</div>' +
+              '<div class="option-card-sub">' + d.repRange[0] + '–' + d.repRange[1] + ' reps · Morphs 3D build</div>' +
+            '</button>';
+          }).join('') +
+        '</div>' +
+
+        '<div class="h-kicker" style="margin-bottom:8px;">2. Split Architecture</div>' +
+        '<div class="option-grid" style="margin-bottom:14px;">' +
+          splits.map(function (s) {
+            return '<button type="button" class="option-card btn-tactile ' + (draft.splitStyle === s.id ? 'selected' : '') + '" data-t-split="' + s.id + '">' +
+              '<div class="option-card-title">' + esc(s.short) + '</div>' +
+              '<div class="option-card-sub">' + esc(s.desc) + '</div>' +
+            '</button>';
+          }).join('') +
+        '</div>' +
+
+        '<div class="h-kicker" style="margin-bottom:8px;">3. Priority Weak-Point Muscle (+1 Set Bias)</div>' +
+        '<div class="chip-scroller" style="margin-bottom:12px;">' +
+          pris.map(function (pr) {
+            return '<button type="button" class="filter-chip btn-tactile ' + (draft.priorityMuscle === pr.id ? 'active' : '') + '" data-t-pri="' + pr.id + '">' + esc(pr.name) + '</button>';
+          }).join('') +
+        '</div>' +
+
+        '<div class="form-grid-2" style="margin-bottom:14px;">' +
+          '<div>' +
+            '<label class="field-label">Days Per Week</label>' +
+            '<select id="t-days" class="iron-select">' +
+              [2, 3, 4, 5, 6].map(function (n) { return '<option value="' + n + '"' + (draft.daysPerWeek === n ? ' selected' : '') + '>' + n + ' Days / Week</option>'; }).join('') +
+            '</select>' +
+          '</div>' +
+          '<div>' +
+            '<label class="field-label">Session Length</label>' +
+            '<select id="t-mins" class="iron-select">' +
+              [30, 45, 60, 75].map(function (m) { return '<option value="' + m + '"' + (draft.sessionMinutes === m ? ' selected' : '') + '>' + m + ' min</option>'; }).join('') +
+            '</select>' +
+          '</div>' +
+          '<div>' +
+            '<label class="field-label">Equipment</label>' +
+            '<select id="t-equip" class="iron-select">' +
+              [
+                ['hybrid', 'Full Gym + Calisthenics'],
+                ['gym', 'Commercial Gym'],
+                ['dumbbell', 'Dumbbells + Bodyweight'],
+                ['calisthenics', 'Calisthenics / Home'],
+                ['armwrestling', 'Arm Wrestling + Home']
+              ].map(function (e) { return '<option value="' + e[0] + '"' + (draft.equipment === e[0] ? ' selected' : '') + '>' + e[1] + '</option>'; }).join('') +
+            '</select>' +
+          '</div>' +
+          '<div>' +
+            '<label class="field-label">Recovery Profile</label>' +
+            '<select id="t-rec" class="iron-select">' +
+              '<option value="standard"' + (draft.recoveryMode !== 'shift' ? ' selected' : '') + '>Standard Sleep</option>' +
+              '<option value="shift"' + (draft.recoveryMode === 'shift' ? ' selected' : '') + '>Shift / Irregular Sleep</option>' +
+            '</select>' +
+          '</div>' +
+        '</div>' +
+
+        '<button type="button" id="btn-apply-tuner" class="btn btn-primary btn-full btn-tactile" style="min-height:52px;">Apply Plan &amp; Morph 3D Physique</button>';
+
+      document.getElementById('modal-body').innerHTML = html;
+
+      document.querySelectorAll('[data-t-disc]').forEach(function (b) {
+        b.onclick = function () {
+          draft.discipline = b.getAttribute('data-t-disc');
+          if (root.IronPulse3D) root.IronPulse3D.setGlobalPhysique(draft.discipline);
+          Native.vibrateLight();
+          paintTuner();
+        };
+      });
+      document.querySelectorAll('[data-t-split]').forEach(function (b) {
+        b.onclick = function () { draft.splitStyle = b.getAttribute('data-t-split'); Native.vibrateLight(); paintTuner(); };
+      });
+      document.querySelectorAll('[data-t-pri]').forEach(function (b) {
+        b.onclick = function () { draft.priorityMuscle = b.getAttribute('data-t-pri'); Native.vibrateLight(); paintTuner(); };
+      });
+
+      document.getElementById('btn-apply-tuner').onclick = function () {
+        state.profile.discipline = draft.discipline;
+        state.profile.splitStyle = draft.splitStyle;
+        state.profile.priorityMuscle = draft.priorityMuscle;
+        state.profile.daysPerWeek = Number(document.getElementById('t-days').value) || 4;
+        state.profile.sessionMinutes = Number(document.getElementById('t-mins').value) || 60;
+        state.profile.equipment = document.getElementById('t-equip').value;
+        state.profile.recoveryMode = document.getElementById('t-rec').value;
+        state.selectedDayIndex = 0;
+        state.dailyMode = 'standard';
+        state.program = Builder.generateProgram(state.profile);
+        DB.saveState(state);
+        if (root.IronPulse3D) root.IronPulse3D.setGlobalPhysique(state.profile.discipline);
+        syncTopBar();
+        syncWidgetSnapshot();
+        closeModal();
+        Native.vibratePR();
+        FX.emitSetSparks();
+        renderTab('today', true);
+      };
+    }
+
+    openSimpleModal('Smart Program Engine', 'Tune Plan & 3D Physique', '');
+    paintTuner();
   }
 
   // Boot

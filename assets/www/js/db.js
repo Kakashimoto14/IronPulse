@@ -15,6 +15,8 @@
       weightKg: 60,
       unit: 'kg',
       discipline: 'strength',
+      splitStyle: 'auto',
+      priorityMuscle: 'none',
       experience: 'intermediate',
       equipment: 'hybrid',
       daysPerWeek: 4,
@@ -24,6 +26,7 @@
     },
     program: null,
     selectedDayIndex: 0,
+    dailyMode: 'standard',
     sessions: [],
     bodyLogs: [],
     measurements: [], // { date, chestCm, armsCm, forearmsCm, waistCm, thighsCm }

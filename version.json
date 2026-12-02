@@ -3,5 +3,5 @@
   "versionCode": 30000,
   "tag": "v3.0.0",
   "repo": "Kakashimoto14/IronPulse",
-  "releaseNotes": "v3.0.0 Studio Avatars & Biomechanical IK Engine: brand-new skinned glTF 2.0 (.glb) male & female athletes (27-bone rig with clavicles, finger/thumb/toe joints, 30k-vertex QEM-optimised meshes, baked AO), analytic 2-bone IK with pole vectors driving all 41 exercises from world-space constraints (hands locked to bars & handles, feet planted, benches fitted flush to the skinned body), per-pixel anatomical muscle map with crisp anti-aliased borders and fibre shading (Primary vermilion, Secondary indigo, Stabilizers cyan), key/fill/rim studio lighting with soft contact shadows, tight view-dependent auto-framing, and an automated biomechanics QA suite that verifies every rep frame for both sexes."
+  "releaseNotes": "v3.0.0 COMPLETE UI/UX UNSLOP & 3D PHYSIQUE ENGINE OVERHAUL: Full-grown muscular Male & fit athletic Female 3D meshes (24.6k tris), Real-Time Plan-Driven 3D Physique Morphing (V-Taper, Strength, Mass, Arm Wrestling, Calisthenics, Athletic, Combat, Powerbuilding), Analytical 2-Bone 3D Inverse Kinematics (IK) for accurate pressing/pulling/squat form, Smart & Flexible Program Engine (6 Split Styles, 7 Weak-Point Priorities, 1-Tap Daily Session Adapter & Live Program Tuner), Zero-Stutter Decoupled 3D Tutor Search, and Quiet-Luxury Dark SaaS UI Redesign."
 }

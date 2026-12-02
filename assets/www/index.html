@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0B0C0E" />
+  <meta name="theme-color" content="#07080B" />
   <title>IronPulse — Strength Tutor &amp; Tracker</title>
   <link rel="stylesheet" href="css/tokens.css" />
   <link rel="stylesheet" href="css/animations.css" />
@@ -22,14 +22,14 @@
       <div class="brand-lockup">
         <div class="brand-mark">IP</div>
         <div>
-          <div class="brand-title">IRONPULSE</div>
+          <div class="brand-title">IronPulse</div>
           <div class="brand-sub" id="top-discipline-label">CALIBRATING...</div>
         </div>
       </div>
       <div class="top-actions">
         <div class="sex-pill" aria-label="Anatomical Model Toggle">
-          <button type="button" id="btn-model-male" class="active">MALE</button>
-          <button type="button" id="btn-model-female">FEMALE</button>
+          <button type="button" id="btn-model-male" class="active">Male</button>
+          <button type="button" id="btn-model-female">Female</button>
         </div>
       </div>
     </header>
@@ -39,19 +39,19 @@
     <nav class="bottom-dock" aria-label="Primary Navigation">
       <button type="button" class="dock-btn btn-tactile active" data-tab="today">
         <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <span>TODAY</span>
+        <span>Today</span>
       </button>
       <button type="button" class="dock-btn btn-tactile" data-tab="tutor">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><path d="M6 10l6-1 6 1"/><path d="M12 9v6l-4 6"/><path d="M12 15l4 6"/></svg>
-        <span>TUTOR</span>
+        <span>Tutor</span>
       </button>
       <button type="button" class="dock-btn btn-tactile" data-tab="progress">
         <svg viewBox="0 0 24 24"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg>
-        <span>STATS</span>
+        <span>Stats</span>
       </button>
       <button type="button" class="dock-btn btn-tactile" data-tab="profile">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.8-4 5-6 8-6s6.2 2 8 6"/></svg>
-        <span>ATHLETE</span>
+        <span>Athlete</span>
       </button>
     </nav>
   </div>
@@ -84,8 +84,8 @@
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <span id="active-clock" class="mono" style="font-size:14px;font-weight:800;color:var(--ink-dim);">00:00</span>
-        <button type="button" id="btn-finish-workout" class="btn btn-primary btn-sm btn-tactile">FINISH</button>
-        <button type="button" id="btn-close-workout" class="btn btn-ghost btn-sm btn-tactile">EXIT</button>
+        <button type="button" id="btn-finish-workout" class="btn btn-primary btn-sm btn-tactile">Finish</button>
+        <button type="button" id="btn-close-workout" class="btn btn-ghost btn-sm btn-tactile">Exit</button>
       </div>
     </div>
     <div class="active-body" id="active-body"></div>
@@ -111,7 +111,7 @@
           <div class="h-kicker" id="modal-kicker">TUTOR</div>
           <div class="h-section" id="modal-title">EXERCISE</div>
         </div>
-        <button type="button" id="modal-close" class="btn btn-ghost btn-sm btn-tactile">CLOSE</button>
+        <button type="button" id="modal-close" class="btn btn-ghost btn-sm btn-tactile">Close</button>
       </div>
       <div class="sheet-body" id="modal-body"></div>
     </div>
@@ -132,10 +132,9 @@
   <script src="js/data/exercises.js"></script>
   <script src="js/engine/progression.js"></script>
   <script src="js/engine/program-builder.js"></script>
-  <script src="js/data/avatar-male.js"></script>
-  <script src="js/data/avatar-female.js"></script>
+  <script src="js/data/mesh-male.js"></script>
+  <script src="js/data/mesh-female.js"></script>
   <script src="js/engine/kinematics.js"></script>
-  <script src="js/engine/gltf-loader.js"></script>
   <script src="js/engine/kinematics-3d.js"></script>
   <script src="js/engine/webgl-3d.js"></script>
   <script src="js/engine/rig-renderer.js"></script>

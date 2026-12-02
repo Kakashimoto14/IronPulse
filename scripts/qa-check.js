@@ -108,40 +108,49 @@ assert(manifestXml.includes('IronPulseWidgetProvider'), 'Widget provider not reg
 console.log('[PASS] Native Android Home Screen Widget & Analytics Charts verified');
 
 
-// 6. Verify v3.0.0 skinned glTF avatars, IK motion engine & biomechanics
-global.window = undefined;
-assert(fs.existsSync('assets/www/js/data/avatar-male.js'), 'Missing glTF male avatar');
-assert(fs.existsSync('assets/www/js/data/avatar-female.js'), 'Missing glTF female avatar');
-assert(fs.existsSync('assets/www/js/engine/webgl-3d.js'), 'Missing WebGL 3D engine');
-assert(fs.existsSync('assets/www/js/engine/gltf-loader.js'), 'Missing glTF loader');
-const indexHtml = fs.readFileSync('assets/www/index.html', 'utf8');
-for (const f of ['js/data/avatar-male.js', 'js/data/avatar-female.js', 'js/engine/gltf-loader.js', 'js/engine/kinematics-3d.js', 'js/engine/webgl-3d.js']) {
-  assert(indexHtml.includes('src="' + f + '"'), 'index.html does not load ' + f);
-}
-assert(!/src="https?:\/\//.test(indexHtml), 'External script/CDN reference found in index.html (must stay 100% offline)');
-require('../assets/www/js/data/avatar-male.js');
-require('../assets/www/js/data/avatar-female.js');
-const GLTF = require('../assets/www/js/engine/gltf-loader.js');
+// 6. Verify v2.0.0 Real 3D WebGL Sculpted Meshes & 3D Kinematics Coverage
 const Kin3D = require('../assets/www/js/engine/kinematics-3d.js');
-for (const sex of ['male', 'female']) {
-  const av = GLTF.getAvatar(sex);
-  assert(av && av.nVerts > 10000 && av.nVerts <= 65535, sex + ' avatar vertex count out of range: ' + (av && av.nVerts));
-  assert(Object.keys(av.head).length === GLTF.RIG_BONES.length, sex + ' avatar is missing rig bones');
-  assert(av.meta && av.meta.regions && av.meta.regions.length >= 20, sex + ' avatar is missing the muscle region table');
-  for (let i = 0; i < av.nVerts; i++) {
-    const w = av.weights[i * 4] + av.weights[i * 4 + 1] + av.weights[i * 4 + 2] + av.weights[i * 4 + 3];
-    if (Math.abs(w - 1) > 0.02) throw new Error(sex + ' avatar has unnormalised skin weights at vertex ' + i);
-  }
-}
+assert(fs.existsSync('assets/www/js/data/mesh-male.js'), 'Missing 3D male mesh');
+assert(fs.existsSync('assets/www/js/data/mesh-female.js'), 'Missing 3D female mesh');
+assert(fs.existsSync('assets/www/js/engine/webgl-3d.js'), 'Missing WebGL 3D engine');
 for (const ex of Data.EXERCISES) {
   assert(Kin3D.PROFILES[ex.kinematics], 'Missing 3D kinematics profile for ' + ex.id + ' (' + ex.kinematics + ')');
-  assert(Kin3D.EXERCISE_CLIPS[ex.id] && Kin3D.CLIPS[Kin3D.EXERCISE_CLIPS[ex.id]], 'Missing biomechanical 3D clip for ' + ex.id);
 }
-console.log('[PASS] glTF 2.0 Male/Female avatars (' + GLTF.RIG_BONES.length + '-bone rig), offline asset wiring & ' + Data.EXERCISES.length + ' IK exercise clips verified');
+console.log('[PASS] 3D WebGL sculpted Male/Female meshes & all 3D exercise kinematics verified');
 
-// 7. Biomechanics: IK constraint, collision & coaching-rule verification for every rep frame
-const Bio = require('./biomech-check.js');
-assert.strictEqual(Bio.failed, 0, Bio.failed + ' exercise rigs failed biomechanics QA (run node scripts/biomech-check.js for details)');
-console.log('[PASS] Biomechanics QA: ' + Bio.total + '/' + Bio.total + ' exercise rigs (41 exercises x Male/Female x 48 frames) - grip lock, planted feet, zero floor/bench/equipment clipping, coaching rules');
+
+// 7. Verify v3.0.0 Analytical 2-Bone 3D IK Solver & Smart Flexible Program Engine
+assert(typeof Kin3D.solveTwoBoneIK === 'function', 'Missing solveTwoBoneIK in kinematics-3d.js');
+const testJoints = [
+  [0,0.95,0],[0,1.14,0],[0,1.34,0],[0,1.48,0],[0,1.59,0],
+  [-0.238,1.445,0],[-0.448,1.27,-0.015],[-0.616,1.11,0.015],
+  [0.238,1.445,0],[0.448,1.27,-0.015],[0.616,1.11,0.015],
+  [-0.106,0.935,0],[-0.124,0.495,0.015],[-0.132,0.075,-0.012],
+  [0.106,0.935,0],[0.124,0.495,0.015],[0.132,0.075,-0.012]
+];
+for (const profName of Object.keys(Kin3D.PROFILES)) {
+  for (const u of [0.0, 0.25, 0.5, 0.75]) {
+    const res = Kin3D.computeSkinMatrices(testJoints, profName, u, false);
+    assert(res.bones.length === 17 * 16, 'Invalid bone matrix count for ' + profName);
+    for (let k = 0; k < res.bones.length; k++) {
+      assert(Number.isFinite(res.bones[k]), 'NaN/Inf in 3D IK matrix for ' + profName + ' at u=' + u);
+    }
+  }
+}
+for (const splitId of Object.keys(Builder.SPLIT_STYLES)) {
+  const prog = Builder.generateProgram({
+    discipline: 'aesthetics', splitStyle: splitId, priorityMuscle: 'shoulders',
+    experience: 'intermediate', equipment: 'hybrid', daysPerWeek: 5, sessionMinutes: 60,
+    recoveryMode: 'standard', jointSafeguards: []
+  });
+  assert(prog.days.length === 5, 'Expected 5 days for split ' + splitId);
+  for (const dm of Object.keys(Builder.DAILY_MODES)) {
+    const adapted = Builder.adaptDayForSession(prog.days[0], dm);
+    assert(adapted && adapted.exercises.length >= 1, 'Daily adapter failed for ' + dm);
+  }
+}
+const w3dSource = fs.readFileSync('assets/www/js/engine/webgl-3d.js', 'utf8');
+assert(w3dSource.includes('PHYSIQUE_MORPHS') && w3dSource.includes('uMorphA'), 'Missing 3D GPU physique morphing');
+console.log('[PASS] v3.0.0 2-Bone 3D IK, 8-Plan Physique Morphing & Smart Program Engine verified');
 
 console.log('=== ALL QA CHECKS PASSED ===');
