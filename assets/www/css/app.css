@@ -333,7 +333,7 @@ html, body {
 .btn-primary {
   background: var(--signal-crimson);
   color: #FFFFFF;
-  box-shadow: 0 8px 20px rgba(232, 59, 46, 0.28);
+  box-shadow: 0 10px 24px rgba(232, 65, 44, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .btn-secondary {
@@ -494,7 +494,7 @@ html, body {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 12;
-  background: radial-gradient(circle at 50% 42%, #22283A 0%, #131620 66%, #0D0F16 100%);
+  background: linear-gradient(180deg, #1B1F23 0%, #24292E 62%, #33383E 100%);
   touch-action: none;
 }
 
@@ -600,7 +600,7 @@ html, body {
   position: relative;
   width: 100%;
   aspect-ratio: 4 / 4.2;
-  background: radial-gradient(circle at 50% 42%, #23293B 0%, #12151F 64%, #0B0D13 100%);
+  background: linear-gradient(180deg, #1B1F23 0%, #24292E 62%, #33383E 100%);
   border: 1px solid var(--line-steel);
   border-radius: 16px;
   overflow: hidden;
@@ -619,7 +619,7 @@ html, body {
 }
 
 .studio-light {
-  background: radial-gradient(circle at 50% 42%, #E3E8F0 0%, #CBD2DD 68%, #BDC5D2 100%) !important;
+  background: radial-gradient(circle at 50% 40%, #E7E1D9 0%, #D1C8BE 68%, #BFB5AA 100%) !important;
 }
 
 .cam-bar-3d {
@@ -1339,4 +1339,182 @@ html, body {
   border: 1px solid var(--line-steel);
   border-radius: 12px;
   margin-bottom: 8px;
+}
+
+
+/* v3.1.0 Sculptural Obsidian Gallery UI Components */
+.telemetry-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--bg-plate);
+  border: 1px solid var(--line-steel);
+  border-radius: 18px;
+  padding: 13px 4px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-card);
+}
+.telemetry-item {
+  text-align: center;
+  padding: 0 8px;
+  position: relative;
+}
+.telemetry-item + .telemetry-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 18%;
+  bottom: 18%;
+  width: 1px;
+  background: var(--line-steel);
+}
+.telemetry-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--ink-chalk);
+  line-height: 1.15;
+}
+.telemetry-lbl {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-slate);
+  margin-top: 3px;
+}
+.ex-index-pill {
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--bg-knurl);
+  border: 1px solid var(--line-steel);
+  color: var(--ink-sand);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+.aw-action-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+.aw-action-btn {
+  min-height: 38px;
+  background: var(--bg-knurl);
+  border: 1px solid var(--line-steel);
+  border-radius: 11px;
+  color: var(--ink-dim);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.aw-action-btn.on {
+  background: var(--signal-crimson-dim);
+  border-color: rgba(232, 65, 44, 0.45);
+  color: #FF9488;
+}
+.tempo-rail {
+  gap: 6px;
+  margin: 10px 0 14px;
+}
+.tempo-seg {
+  padding: 7px 4px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+
+/* v3.2.0 Official Red Pulse-Wave Brand Emblem & Studio HD Dual-View Explorer */
+.brand-mark {
+  background: rgba(232, 65, 44, 0.14);
+  border: 1px solid rgba(232, 65, 44, 0.36);
+  box-shadow: 0 0 18px rgba(232, 65, 44, 0.24);
+}
+.brand-pulse-svg {
+  width: 22px;
+  height: 18px;
+  fill: none;
+  stroke: var(--signal-crimson);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px rgba(232, 65, 44, 0.65));
+}
+.explorer-mode-bar {
+  display: inline-flex;
+  background: var(--bg-knurl);
+  border: 1px solid var(--line-steel);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 2px;
+}
+.explorer-mode-btn {
+  background: transparent;
+  border: none;
+  color: var(--ink-slate);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 150ms ease;
+}
+.explorer-mode-btn.active {
+  background: var(--signal-crimson);
+  color: #FFFFFF;
+}
+.studio-hd-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.studio-hd-card {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line-steel);
+  background: #1C2024;
+  aspect-ratio: 360 / 857;
+}
+.studio-hd-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+.studio-hd-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: screen;
+}
+.studio-hd-lbl {
+  position: absolute;
+  bottom: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(6, 7, 9, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink-dim);
+  pointer-events: none;
 }

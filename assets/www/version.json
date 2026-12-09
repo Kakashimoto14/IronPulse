@@ -1,7 +1,7 @@
 {
-  "version": "3.0.0",
-  "versionCode": 30000,
-  "tag": "v3.0.0",
+  "version": "3.2.0",
+  "versionCode": 30200,
+  "tag": "v3.2.0",
   "repo": "Kakashimoto14/IronPulse",
-  "releaseNotes": "v3.0.0 COMPLETE UI/UX UNSLOP & 3D PHYSIQUE ENGINE OVERHAUL: Full-grown muscular Male & fit athletic Female 3D meshes (24.6k tris), Real-Time Plan-Driven 3D Physique Morphing (V-Taper, Strength, Mass, Arm Wrestling, Calisthenics, Athletic, Combat, Powerbuilding), Analytical 2-Bone 3D Inverse Kinematics (IK) for accurate pressing/pulling/squat form, Smart & Flexible Program Engine (6 Split Styles, 7 Weak-Point Priorities, 1-Tap Daily Session Adapter & Live Program Tuner), Zero-Stutter Decoupled 3D Tutor Search, and Quiet-Luxury Dark SaaS UI Redesign."
+  "releaseNotes": "v3.2.0 Studio Porcelain Mannequin Edition: Photorealistic Dual-View HD Studio Explorer (Male & Female Front + Back matte porcelain figures with interactive muscle tap & recovery glow), Bare-Hand Open-Finger & Bare-Foot 3D WebGL Porcelain Meshes (27.7k tris Male / 21.7k tris Female), Charcoal Training Shorts with Per-Pixel Red Drawstring & Female Racerback Sports Bra, Dark Studio Perspective Floor Grid, and Official IRONPULSE Red Pulse-Wave Header Branding."
 }

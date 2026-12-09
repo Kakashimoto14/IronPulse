@@ -1,21 +1,22 @@
 :root {
-  /* Quiet-Luxury Obsidian Fitness SaaS Palette */
-  --bg-iron: #07080B;
-  --bg-plate: #111319;
-  --bg-knurl: #181B24;
-  --bg-elevated: #212533;
-  --line-steel: rgba(255, 255, 255, 0.065);
-  --line-strong: rgba(255, 255, 255, 0.12);
+  /* Sculptural Obsidian, Raw Clay & Terracotta Gallery Palette */
+  --bg-iron: #060709;
+  --bg-plate: #0E1015;
+  --bg-knurl: #161921;
+  --bg-elevated: #1F232F;
+  --line-steel: rgba(235, 224, 212, 0.075);
+  --line-strong: rgba(235, 224, 212, 0.14);
 
-  --ink-chalk: #F5F7FA;
-  --ink-dim: #CBD3E1;
-  --ink-slate: #8992A6;
-  --ink-muted: #5A6275;
+  --ink-chalk: #F6F4F0;
+  --ink-sand: #D5C5B5;
+  --ink-dim: #C7CBD6;
+  --ink-slate: #868D9E;
+  --ink-muted: #565D6F;
 
   /* Restrained High-Contrast Semantic Accents */
-  --signal-crimson: #E83B2E;
-  --signal-crimson-hover: #F24D40;
-  --signal-crimson-dim: rgba(232, 59, 46, 0.14);
+  --signal-crimson: #E8412C;
+  --signal-crimson-hover: #F3533E;
+  --signal-crimson-dim: rgba(232, 65, 44, 0.14);
   --signal-cobalt: #4F7CFF;
   --signal-cobalt-dim: rgba(79, 124, 255, 0.15);
   --signal-amber: #F59E0B;
@@ -23,7 +24,7 @@
   --signal-olive: #10B981;
   --signal-olive-dim: rgba(16, 185, 129, 0.14);
 
-  /* Clean Editorial Typography (Humanist Sans + Tabular Monospace Strictly for Metrics) */
+  /* Editorial Typography */
   --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'SF Mono', 'Roboto Mono', ui-monospace, monospace;
@@ -33,10 +34,10 @@
   --ease-snap: cubic-bezier(0.34, 1.35, 0.64, 1);
   --radius-xs: 8px;
   --radius-sm: 14px;
-  --radius-md: 20px;
+  --radius-md: 22px;
   --radius-pill: 999px;
-  --shadow-card: 0 6px 22px rgba(0, 0, 0, 0.28);
-  --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.52);
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.36);
+  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.56);
   --dock-h: 72px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);

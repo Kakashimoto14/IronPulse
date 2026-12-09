@@ -21,6 +21,7 @@
   var tutorMuscleFilter = 'all';
   var tutorEquipFilter = 'all';
   var activeLoops = [];
+  var explorerViewMode = 'studio'; // 'studio' (HD Front+Back Porcelain) | '3d' (360 WebGL Morphing)
   var restTimerInterval = null;
   var sessionClockInterval = null;
   var activeWorkoutExerciseIdx = 0;
@@ -90,43 +91,88 @@
   }
 
   function build3DExplorerHtml(prefix) {
-    var stMode = (root.IronPulse3D && root.IronPulse3D.getGlobalStyle()) || 'sculpt';
+    var stMode = (root.IronPulse3D && root.IronPulse3D.getGlobalStyle()) || 'porcelain';
     var bgMode = (root.IronPulse3D && root.IronPulse3D.getGlobalBackdrop()) || 'dark';
-    return '<div class="explorer-3d-stage ' + (bgMode === 'light' ? 'studio-light' : '') + '">' +
-      '<canvas id="' + prefix + '-3d-canvas"></canvas>' +
-      '<div class="orbit-hint">↻ Drag 360° · Pinch · Tap Muscle</div>' +
-      '<button type="button" class="cam-pill" data-' + prefix + '-bg style="position:absolute;top:10px;right:10px;background:rgba(7,8,11,0.72);color:#F5F7FA;border:1px solid rgba(255,255,255,0.12);">' + (bgMode === 'light' ? 'Dark' : 'Studio') + '</button>' +
-      '<div class="cam-bar-3d">' +
-        '<div class="cam-pill-group">' +
-          '<button type="button" class="cam-pill active" data-' + prefix + '-cam="0">Front</button>' +
-          '<button type="button" class="cam-pill" data-' + prefix + '-cam="36">3/4</button>' +
-          '<button type="button" class="cam-pill" data-' + prefix + '-cam="180">Back</button>' +
+    var modeBar =
+      '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">' +
+        '<div class="explorer-mode-bar">' +
+          '<button type="button" class="explorer-mode-btn ' + (explorerViewMode === 'studio' ? 'active' : '') + '" data-' + prefix + '-expmode="studio">Studio HD</button>' +
+          '<button type="button" class="explorer-mode-btn ' + (explorerViewMode === '3d' ? 'active' : '') + '" data-' + prefix + '-expmode="3d">3D Orbit</button>' +
         '</div>' +
-        '<div class="cam-pill-group">' +
-          '<button type="button" class="cam-pill ' + (stMode === 'sculpt' ? 'active' : '') + '" data-' + prefix + '-style="sculpt">Sculpt</button>' +
-          '<button type="button" class="cam-pill ' + (stMode === 'athlete' ? 'active' : '') + '" data-' + prefix + '-style="athlete">Skin</button>' +
+        '<span class="mono" style="font-size:10px;color:var(--ink-slate);">' + (explorerViewMode === 'studio' ? 'Tap muscle on Front / Back' : '360° Live Physique Morph') + '</span>' +
+      '</div>';
+
+    var bodyHtml = '';
+    if (explorerViewMode === 'studio' && root.IronPulseStudioMap) {
+      bodyHtml = root.IronPulseStudioMap.buildStudioHtml(prefix, state.profile.sex);
+    } else {
+      bodyHtml = '<div class="explorer-3d-stage ' + (bgMode === 'light' ? 'studio-light' : '') + '">' +
+        '<canvas id="' + prefix + '-3d-canvas"></canvas>' +
+        '<div class="orbit-hint">↻ Drag 360° · Pinch · Tap</div>' +
+        '<button type="button" class="cam-pill" data-' + prefix + '-bg style="position:absolute;top:10px;right:10px;background:rgba(6,7,9,0.76);color:#F6F4F0;border:1px solid rgba(235,224,212,0.14);">' + (bgMode === 'light' ? 'Dark' : 'Gallery') + '</button>' +
+        '<div class="cam-bar-3d">' +
+          '<div class="cam-pill-group">' +
+            '<button type="button" class="cam-pill active" data-' + prefix + '-cam="0">Front</button>' +
+            '<button type="button" class="cam-pill" data-' + prefix + '-cam="34">3/4</button>' +
+            '<button type="button" class="cam-pill" data-' + prefix + '-cam="180">Back</button>' +
+          '</div>' +
+          '<div class="cam-pill-group">' +
+            '<button type="button" class="cam-pill ' + (stMode === 'porcelain' ? 'active' : '') + '" data-' + prefix + '-style="porcelain">Porcelain</button>' +
+            '<button type="button" class="cam-pill ' + (stMode === 'clay' ? 'active' : '') + '" data-' + prefix + '-style="clay">Clay</button>' +
+            '<button type="button" class="cam-pill ' + (stMode === 'athlete' ? 'active' : '') + '" data-' + prefix + '-style="athlete">Skin</button>' +
+          '</div>' +
         '</div>' +
       '</div>' +
-    '</div>' +
-    buildPhysiqueStripHtml(prefix);
+      buildPhysiqueStripHtml(prefix);
+    }
+    return '<div id="' + prefix + '-explorer-slot">' + modeBar + bodyHtml + '</div>';
   }
 
   function mount3DExplorer(prefix, fatigue, selectedMuscleOrFn, onPick) {
+    function getSel() {
+      return typeof selectedMuscleOrFn === 'function' ? selectedMuscleOrFn() : selectedMuscleOrFn;
+    }
+
+    // Wire Studio HD <-> 3D Orbit switcher without leaving tab
+    document.querySelectorAll('[data-' + prefix + '-expmode]').forEach(function (btn) {
+      btn.onclick = function () {
+        var nextMode = btn.getAttribute('data-' + prefix + '-expmode');
+        if (nextMode === explorerViewMode) return;
+        explorerViewMode = nextMode;
+        Native.vibrateLight();
+        stopAllLoops();
+        var slot = document.getElementById(prefix + '-explorer-slot');
+        if (slot) {
+          slot.outerHTML = build3DExplorerHtml(prefix);
+          mount3DExplorer(prefix, fatigue, selectedMuscleOrFn, onPick);
+        }
+      };
+    });
+
+    if (explorerViewMode === 'studio' && root.IronPulseStudioMap) {
+      root.IronPulseStudioMap.renderStudioOverlays(prefix, state.profile.sex, fatigue, getSel(), function (mId) {
+        Native.vibrateLight();
+        if (onPick) onPick(mId);
+        // Re-paint Studio HD glow immediately on selection change
+        root.IronPulseStudioMap.renderStudioOverlays(prefix, state.profile.sex, fatigue, getSel(), arguments.callee);
+      });
+      return;
+    }
+
     var cv = document.getElementById(prefix + '-3d-canvas');
     if (!cv || !root.IronPulse3D) return;
     var scene = root.IronPulse3D.create3DScene(cv, {
       mode: 'explorer',
       initialYaw: 0,
       initialPitch: 2,
-      initialDist: 3.75,
+      initialDist: 3.48,
       targetY: 0.90,
       getConfig: function () {
-        var sel = typeof selectedMuscleOrFn === 'function' ? selectedMuscleOrFn() : selectedMuscleOrFn;
         return {
           sex: state.profile.sex,
           physique: root.IronPulse3D.getGlobalPhysique() || state.profile.discipline,
           fatigueMap: fatigue,
-          selectedMuscle: sel
+          selectedMuscle: getSel()
         };
       },
       onPickMuscle: function (mId) {
@@ -165,7 +211,7 @@
         bgBtn.onclick = function () {
           var nextBg = root.IronPulse3D.getGlobalBackdrop() === 'light' ? 'dark' : 'light';
           root.IronPulse3D.setGlobalBackdrop(nextBg);
-          bgBtn.textContent = nextBg === 'light' ? 'Dark' : 'Studio';
+          bgBtn.textContent = nextBg === 'light' ? 'Dark' : 'Gallery';
           Native.vibrateLight();
         };
       }
@@ -561,10 +607,12 @@
       var hist = DB.getExerciseHistory(state, item.exerciseId);
       var rec = Prog.recommendNextTarget(hist, item.repRange, ex.bodyweight, ex.category);
       var priName = (Data.MUSCLES[ex.primary[0]] || {}).name || ex.primary[0];
+      var numStr = (idx + 1 < 10 ? '0' : '') + (idx + 1);
       return '<div class="ex-row btn-tactile stagger-item" data-open-ex="' + ex.id + '">' +
+        '<div class="ex-index-pill">' + numStr + '</div>' +
         '<div style="min-width:0;flex:1;">' +
-          '<div class="ex-row-title">' + (idx + 1) + '. ' + esc(ex.name) + '</div>' +
-          '<div class="ex-row-meta">' + item.sets + ' × ' + item.repRange[0] + '–' + item.repRange[1] + ' reps · ' + fmtTime(item.rest) + ' rest</div>' +
+          '<div class="ex-row-title">' + esc(ex.name) + '</div>' +
+          '<div class="ex-row-meta">' + item.sets + ' × ' + item.repRange[0] + '–' + item.repRange[1] + ' · ' + fmtTime(item.rest) + ' rest</div>' +
           '<div class="ex-muscle-line">' +
             '<span class="m-dot"></span><span>' + esc(priName) + '</span>' +
             '<span style="color:var(--ink-muted);">·</span>' +
@@ -610,10 +658,10 @@
         '</div>' +
       '</div>' +
 
-      '<div class="stat-grid-3 stagger-item">' +
-        '<div class="stat-cell"><div class="stat-val" style="color:var(--signal-olive);">' + readiness + '%</div><div class="stat-lbl">Readiness</div></div>' +
-        '<div class="stat-cell"><div class="stat-val">' + totalSessions + '</div><div class="stat-lbl">Sessions</div></div>' +
-        '<div class="stat-cell"><div class="stat-val" style="color:var(--signal-amber);">' + totalPrs + '</div><div class="stat-lbl">PRs Set</div></div>' +
+      '<div class="telemetry-strip stagger-item">' +
+        '<div class="telemetry-item"><div class="telemetry-val" style="color:var(--signal-olive);">' + readiness + '%</div><div class="telemetry-lbl">Readiness</div></div>' +
+        '<div class="telemetry-item"><div class="telemetry-val">' + totalSessions + '</div><div class="telemetry-lbl">Sessions</div></div>' +
+        '<div class="telemetry-item"><div class="telemetry-val" style="color:var(--ink-sand);">' + totalPrs + '</div><div class="telemetry-lbl">PRs Set</div></div>' +
       '</div>' +
 
       '<div class="section-bar">' +
@@ -776,6 +824,12 @@
           tutorMuscleFilter = 'all';
           Native.vibrateLight();
           updateTutorListOnly();
+          if (explorerViewMode === 'studio' && root.IronPulseStudioMap) {
+            mount3DExplorer('tutor', fatigue, function () { return tutorMuscleFilter; }, function (m) {
+              tutorMuscleFilter = tutorMuscleFilter === m ? 'all' : m;
+              updateTutorListOnly();
+            });
+          }
         };
       }
 
@@ -1181,7 +1235,7 @@
 
     function renderSubView() {
       stopAllLoops();
-      var stMode = (root.IronPulse3D && root.IronPulse3D.getGlobalStyle()) || 'sculpt';
+      var stMode = (root.IronPulse3D && root.IronPulse3D.getGlobalStyle()) || 'porcelain';
       var bgMode = (root.IronPulse3D && root.IronPulse3D.getGlobalBackdrop()) || 'dark';
       var tabsHtml =
         '<div class="ex-subtabs">' +
@@ -1216,7 +1270,8 @@
                 '<button type="button" class="speed-btn" data-spd="1.4">Fast</button>' +
               '</div>' +
               '<div class="speed-group">' +
-                '<button type="button" class="speed-btn ' + (stMode === 'sculpt' ? 'active' : '') + '" data-mstyle="sculpt">Sculpt</button>' +
+                '<button type="button" class="speed-btn ' + (stMode === 'porcelain' ? 'active' : '') + '" data-mstyle="porcelain">Porcelain</button>' +
+                '<button type="button" class="speed-btn ' + (stMode === 'clay' ? 'active' : '') + '" data-mstyle="clay">Clay</button>' +
                 '<button type="button" class="speed-btn ' + (stMode === 'athlete' ? 'active' : '') + '" data-mstyle="athlete">Skin</button>' +
               '</div>' +
             '</div>' +
@@ -1557,6 +1612,22 @@
       }
     });
     activeLoops.push(lp);
+    document.querySelectorAll('[data-aw-cam]').forEach(function (b) {
+      b.onclick = function () {
+        document.querySelectorAll('[data-aw-cam]').forEach(function (x) { x.classList.remove('active'); });
+        b.classList.add('active');
+        if (lp.setPresetView) lp.setPresetView(b.getAttribute('data-aw-cam'));
+        Native.vibrateLight();
+      };
+    });
+    document.querySelectorAll('[data-aw-style]').forEach(function (b) {
+      b.onclick = function () {
+        document.querySelectorAll('[data-aw-style]').forEach(function (x) { x.classList.remove('active'); });
+        b.classList.add('active');
+        if (root.IronPulse3D) root.IronPulse3D.setGlobalStyle(b.getAttribute('data-aw-style'));
+        Native.vibrateLight();
+      };
+    });
   }
 
   function renderActiveWorkoutBody() {
@@ -1595,49 +1666,63 @@
       '</div>';
     }).join('');
 
+    var awSt = (root.IronPulse3D && root.IronPulse3D.getGlobalStyle()) || 'porcelain';
+    var awBg = (root.IronPulse3D && root.IronPulse3D.getGlobalBackdrop()) || 'dark';
     body.innerHTML =
       pills +
       '<div class="tutor-stage">' +
-        '<div class="tutor-canvas-wrap" style="aspect-ratio:16/10;"><canvas id="active-tutor-canvas"></canvas>' +
+        '<div class="tutor-canvas-wrap ' + (awBg === 'light' ? 'studio-light' : '') + '" style="aspect-ratio:16/11.5;"><canvas id="active-tutor-canvas"></canvas>' +
           '<div class="stage-hud-top">' +
-            '<span class="stage-hud-chip"><span class="phase-dot live-dot"></span><span id="active-phase-lbl">ECCENTRIC</span></span>' +
-            '<span class="stage-hud-chip">TEMPO ' + esc(item.tempo) + '</span>' +
+            '<span class="stage-hud-chip"><span class="phase-dot live-dot"></span><span id="active-phase-lbl">Eccentric</span></span>' +
+            '<span class="stage-hud-chip mono">' + esc(item.tempo) + '</span>' +
+          '</div>' +
+          '<div class="cam-bar-3d">' +
+            '<div class="cam-pill-group">' +
+              '<button type="button" class="cam-pill active" data-aw-cam="threeq">3/4</button>' +
+              '<button type="button" class="cam-pill" data-aw-cam="side">Side</button>' +
+              '<button type="button" class="cam-pill" data-aw-cam="front">Front</button>' +
+            '</div>' +
+            '<div class="cam-pill-group">' +
+              '<button type="button" class="cam-pill ' + (awSt === 'porcelain' ? 'active' : '') + '" data-aw-style="porcelain">Porcelain</button>' +
+              '<button type="button" class="cam-pill ' + (awSt === 'clay' ? 'active' : '') + '" data-aw-style="clay">Clay</button>' +
+              '<button type="button" class="cam-pill ' + (awSt === 'athlete' ? 'active' : '') + '" data-aw-style="athlete">Skin</button>' +
+            '</div>' +
           '</div>' +
         '</div>' +
       '</div>' +
 
       '<div class="tempo-rail">' +
-        '<div id="tseg-ecc" class="tempo-seg">ECCENTRIC</div>' +
-        '<div id="tseg-pau" class="tempo-seg">PAUSE</div>' +
-        '<div id="tseg-con" class="tempo-seg">DRIVE</div>' +
-        '<div id="tseg-top" class="tempo-seg">BRACE</div>' +
+        '<div id="tseg-ecc" class="tempo-seg">Eccentric</div>' +
+        '<div id="tseg-pau" class="tempo-seg">Pause</div>' +
+        '<div id="tseg-con" class="tempo-seg">Drive</div>' +
+        '<div id="tseg-top" class="tempo-seg">Brace</div>' +
       '</div>' +
 
-      '<div class="plate" style="padding:14px;">' +
-        '<div class="plate-header" style="margin-bottom:8px;">' +
-          '<div>' +
-            '<div class="h-section">' + esc(ex.name) + '</div>' +
-            '<div class="badge-row" style="margin-top:5px;">' +
-              '<span class="badge badge-olive">' + esc(item.targetBadge) + '</span>' +
-              '<span class="badge badge-primary">' + esc((Data.MUSCLES[ex.primary[0]] || {}).name || ex.primary[0]) + '</span>' +
-            '</div>' +
+      '<div class="plate" style="padding:16px;">' +
+        '<div>' +
+          '<div class="h-section" style="font-size:19px;">' + esc(ex.name) + '</div>' +
+          '<div class="ex-muscle-line" style="margin-top:5px;">' +
+            '<span class="m-dot"></span><span>' + esc((Data.MUSCLES[ex.primary[0]] || {}).name || ex.primary[0]) + '</span>' +
+            '<span style="color:var(--ink-muted);">·</span>' +
+            '<span style="color:var(--signal-olive);">' + esc(item.targetBadge) + '</span>' +
           '</div>' +
-          '<div style="display:flex;gap:5px;">' +
-            '<button type="button" id="btn-aw-beep" class="btn btn-sm btn-tactile ' + (state.tempoBeepOn ? 'btn-primary' : 'btn-secondary') + '">' + (state.tempoBeepOn ? 'BEEP ON' : 'BEEP') + '</button>' +
-            '<button type="button" id="btn-aw-form" class="btn btn-secondary btn-sm btn-tactile">CUES</button>' +
-            '<button type="button" id="btn-aw-swap" class="btn btn-secondary btn-sm btn-tactile">SWAP</button>' +
-          '</div>' +
+          '<div style="font-size:12px;color:var(--ink-slate);margin-top:5px;">' + esc(item.targetReason) + '</div>' +
         '</div>' +
-        '<div style="font-size:12px;color:var(--ink-slate);margin-bottom:10px;">' + esc(item.targetReason) + '</div>' +
+
+        '<div class="aw-action-bar">' +
+          '<button type="button" id="btn-aw-beep" class="aw-action-btn btn-tactile ' + (state.tempoBeepOn ? 'on' : '') + '">' + (state.tempoBeepOn ? '● Audio On' : 'Audio Cue') + '</button>' +
+          '<button type="button" id="btn-aw-form" class="aw-action-btn btn-tactile">Form Cues</button>' +
+          '<button type="button" id="btn-aw-swap" class="aw-action-btn btn-tactile">Swap Lift</button>' +
+        '</div>' +
 
         '<div class="set-table-head">' +
-          '<div style="text-align:center;">SET</div><div>' + unitLabel() + '</div><div>REPS</div><div>EFFORT</div><div style="text-align:center;">LOG</div>' +
+          '<div style="text-align:center;">Set</div><div>' + unitLabel() + '</div><div>Reps</div><div>Effort</div><div style="text-align:center;">Log</div>' +
         '</div>' +
         setRows +
 
         '<div style="display:flex;gap:8px;margin-top:12px;">' +
-          '<button type="button" id="btn-add-warmup" class="btn btn-ghost btn-sm btn-tactile" style="flex:1;">+ WARM-UP RAMP</button>' +
-          '<button type="button" id="btn-add-set" class="btn btn-secondary btn-sm btn-tactile" style="flex:1;">+ ADD SET</button>' +
+          '<button type="button" id="btn-add-warmup" class="btn btn-ghost btn-sm btn-tactile" style="flex:1;">+ Warm-Up</button>' +
+          '<button type="button" id="btn-add-set" class="btn btn-secondary btn-sm btn-tactile" style="flex:1;">+ Add Set</button>' +
         '</div>' +
       '</div>';
 
