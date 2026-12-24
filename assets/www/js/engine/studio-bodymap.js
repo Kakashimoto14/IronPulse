@@ -63,13 +63,13 @@
   };
 
   function getZoneColor(mId, fatigueMap, selectedMuscle) {
-    if (selectedMuscle && selectedMuscle !== 'all' && selectedMuscle === mId) {
-      return { fill: 'rgba(232, 65, 44, 0.66)', stroke: 'rgba(255, 120, 100, 0.92)', glow: 14 };
+    if (selectedMuscle && selectedMuscle !== 'all') {
+      return selectedMuscle === mId ? 'rgb(240, 58, 34)' : null;
     }
     var val = Number((fatigueMap && fatigueMap[mId]) || 0);
-    if (val >= 65) return { fill: 'rgba(232, 65, 44, 0.56)', stroke: 'rgba(255, 110, 95, 0.78)', glow: 10 };
-    if (val >= 30) return { fill: 'rgba(245, 158, 11, 0.48)', stroke: 'rgba(252, 211, 77, 0.72)', glow: 8 };
-    if (val > 0)   return { fill: 'rgba(16, 185, 129, 0.40)', stroke: 'rgba(110, 231, 183, 0.62)', glow: 6 };
+    if (val >= 65) return 'rgb(240, 58, 34)';
+    if (val >= 30) return 'rgb(247, 158, 27)';
+    if (val > 0) return 'rgb(38, 186, 130)';
     return null;
   }
 
@@ -79,12 +79,12 @@
       '<div class="studio-hd-card" data-' + prefix + '-side="front">' +
         '<img src="img/studio-' + s + '-front.jpg" alt="Front View" draggable="false" />' +
         '<svg class="studio-hd-svg" viewBox="0 0 100 238" preserveAspectRatio="none" id="' + prefix + '-svg-front"></svg>' +
-        '<div class="studio-hd-lbl">FRONT</div>' +
+        '<div class="studio-hd-lbl">Front</div>' +
       '</div>' +
       '<div class="studio-hd-card" data-' + prefix + '-side="back">' +
         '<img src="img/studio-' + s + '-back.jpg" alt="Back View" draggable="false" />' +
         '<svg class="studio-hd-svg" viewBox="0 0 100 238" preserveAspectRatio="none" id="' + prefix + '-svg-back"></svg>' +
-        '<div class="studio-hd-lbl">BACK</div>' +
+        '<div class="studio-hd-lbl">Back</div>' +
       '</div>' +
     '</div>';
   }
@@ -95,7 +95,7 @@
       var svg = document.getElementById(prefix + '-svg-' + side);
       if (!svg) return;
       var zones = (ZONES[s] && ZONES[s][side]) || [];
-      var defs = '<defs><filter id="' + prefix + '-gl-' + side + '" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
+      var defs = '<defs><filter id="' + prefix + '-gl-' + side + '" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.5"/></filter></defs>';
       var shapes = zones.map(function (z) {
         var style = getZoneColor(z.id, fatigueMap, selectedMuscle);
         return z.e.map(function (el) {
@@ -105,12 +105,10 @@
           var ry = (el[3] * 238).toFixed(2);
           var rot = el[4] || 0;
           var tr = rot ? ' transform="rotate(' + rot + ' ' + cx + ' ' + cy + ')"' : '';
-          var fill = style ? style.fill : 'rgba(255,255,255,0.001)';
-          var stroke = style ? style.stroke : 'none';
-          var sw = style ? '0.9' : '0';
+          var fill = style || 'rgba(255,255,255,0.001)';
           var filt = style ? ' filter="url(#' + prefix + '-gl-' + side + ')"' : '';
           return '<ellipse data-sm="' + z.id + '" cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '"' + tr +
-            ' fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"' + filt + ' style="cursor:pointer;" />';
+            ' fill="' + fill + '"' + filt + ' style="cursor:pointer;" />';
         }).join('');
       }).join('');
       svg.innerHTML = defs + shapes;

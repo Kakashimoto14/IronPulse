@@ -1,29 +1,50 @@
-# IronPulse — Offline Anatomical Strength Tutor & Workout Tracker
+# IronPulse
 
-**Repository:** [https://github.com/Kakashimoto14/IronPulse](https://github.com/Kakashimoto14/IronPulse)  
-**Package ID:** `com.kakashimoto.ironpulse`  
-**Platform:** Android 8.0+ (100% Offline APK compiled via Gradle-Free GitHub Actions)
+**See the lift. Then do it.** A strength coach for Android that shows 41 exercises in 3D, builds a plan around your week, and logs your training with no signal and no account.
 
----
+[Download the latest APK](https://github.com/Kakashimoto14/IronPulse/releases/latest) (Android 8 or newer, free)
 
-## Core Engineering Highlights
+<p>
+  <img src="docs/img/today.webp" width="24%" alt="Today screen with a 3D figure doing a squat" />
+  <img src="docs/img/tutor.webp" width="24%" alt="Bench press tutor in 3D" />
+  <img src="docs/img/session.webp" width="24%" alt="Logging sets with a rest timer" />
+  <img src="docs/img/stats.webp" width="24%" alt="Eight week training grid and strength levels" />
+</p>
 
-- **60 FPS Animated Male & Female Anatomical Tutor:** Sculpted multi-segment human rigs performing real exercise kinematics with phase-synced **Primary (Crimson)**, **Secondary (Amber)**, and **Stabilizer (Cobalt)** muscle firing, tempo speed controls (`0.5x` / `1.0x` / `TEMPO`), phase scrubbing, and force-vector callouts.
-- **Anti-Slop Industrial Mobile UI:** Matte iron (`#0B0C0E`), cast plate (`#15171A`), gym chalk (`#F4F4F2`), and signal crimson (`#E11D2E`) — zero AI gradients, engineered for one-handed thumb control with kinetic set-completion sparks, PR Ignition effects, and haptic feedback.
-- **First-Run Athlete Calibration (6-Step Onboarding):** Customizes your weekly split around Male/Female biomechanics, experience level, available equipment, schedule, sleep/shift recovery profile, and joint safeguards.
-- **8 Research-Backed Training Disciplines:**
-  1. **Strength Training** (NSCA heavy load 3–6 reps, long rest, neural force drive)
-  2. **Mass Gain / Hypertrophy** (Schoenfeld 12–20 weekly hard sets, full ROM, double progression)
-  3. **Aesthetics / V-Taper** (Proportional upper-pec, side-delt, lat width & arm focus)
-  4. **Arm Wrestling** (Table vectors: Cupping, Belt Pronation, Rising, Back Pressure, Side Pressure & tendon blood-flow conditioning)
-  5. **Calisthenics / Relative Strength** (Leverage progressions & bodyweight ladders)
-  6. **Athletic Power & Conditioning** (Rate of Force Development + unilateral stability)
-  7. **Combat / Boxing Conditioning** (Rotational punch power, high-guard shoulder endurance, neck/core armor)
-  8. **Powerbuilding** (Heavy strength primary lifts + hypertrophy accessories)
+## What it does
 
----
+- **3D tutor.** Turn the figure, slow it down or scrub through a rep. Working muscles light up. Every lift has cues, common mistakes, swaps and easier or harder versions.
+- **A plan that fits.** Six questions set the goal, days, equipment, sleep and joints to protect. Eight goals: strength, mass, aesthetics, arm wrestling, calisthenics, athletic power, combat and powerbuilding.
+- **Fast logging.** Weights and reps are filled in from last time, going up when you have earned it. The rest timer starts when a set is ticked.
+- **Progress.** Training grid, strength levels for your bodyweight, 1-rep max trends, body measurements and a muscle recovery map.
+- **Sample athlete.** "Look around with sample data" opens eight weeks of training to explore. It lives in memory only and never touches real data.
 
-## GitHub Actions APK Setup (Gradle-Free `d8` Pipeline)
+## How it is built
+
+| Part | Choice |
+|---|---|
+| 3D | Custom WebGL renderer with skeletal animation and two-bone inverse kinematics, no 3D library |
+| Interface | Plain JavaScript and CSS, no framework, fonts bundled ([SIL OFL](assets/www/fonts/OFL.txt)) |
+| Storage | `localStorage` with an IndexedDB mirror, JSON backup and restore |
+| Android | Small Java shell: WebView, home screen widget, vibration, tones, in-app updates |
+| Build | No Gradle. `aapt`, `javac`, `d8`, `zipalign` and `apksigner`, run by GitHub Actions |
+
+## Run it
+
+```bash
+# The app, in a browser
+npx serve assets/www          # add #sample to the address for the sample athlete
+
+# The landing page with the app inside it
+./scripts/build-site.sh && npx serve site
+
+# Checks (also run in CI before every build)
+node scripts/qa-check.js
+```
+
+To put the landing page online, set **Settings > Pages > Source** to **GitHub Actions**, then run the **Publish website** workflow by hand.
+
+## Building and releasing the APK
 
 This repository builds a verified, signed Android APK automatically on every push to `main` or version tag (`v*`) using `ubuntu-24.04` + pinned Android SDK `build-tools;34.0.0` (`aapt`, `javac --release 11`, `d8`, `zipalign`, `apksigner`).
 
@@ -42,7 +63,4 @@ In **GitHub Repo → Settings → Secrets and variables → Actions**, add:
 git tag v1.0.0
 git push origin v1.0.0
 ```
-GitHub Actions will run `node scripts/qa-check.js`, compile `dist/IronPulse-v1.0.0.apk`, verify the signature, and attach it to a GitHub Release automatically.
-
-### Browser Preview (PC / Mobile Testing)
-Open `assets/www/index.html` directly in Chrome/Edge DevTools (mobile viewport `390x844`) to preview and debug UI, animations, and onboarding without waiting for an APK build.
+GitHub Actions will run `node scripts/qa-check.js`, compile the APK, verify the signature, and attach it to a GitHub Release automatically.

@@ -787,13 +787,13 @@
     return frame;
   }
 
-  function createTutorLoop(canvas, getConfig, onFrame) {
+  function createTutorLoop(canvas, getConfig, onFrame, sceneOptions) {
     if (root.IronPulse3D && root.IronPulse3D.create3DScene) {
-      var glScene = root.IronPulse3D.create3DScene(canvas, {
+      var glScene = root.IronPulse3D.create3DScene(canvas, Object.assign({
         mode: 'exercise',
         getConfig: getConfig,
         onFrame: onFrame
-      });
+      }, sceneOptions || {}));
       if (glScene) return glScene;
     }
     var rafId = null;
@@ -815,6 +815,7 @@
       rafId = root.requestAnimationFrame(tick);
     }
 
+    canvas.classList.add('gl-ready');
     rafId = root.requestAnimationFrame(tick);
     return {
       stop: function () { if (rafId) root.cancelAnimationFrame(rafId); rafId = null; },

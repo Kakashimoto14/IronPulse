@@ -327,15 +327,10 @@
       })
     },
     squat: {
-      cam: [28, 12, 2.75, 0.84], camPresets: { front: [0, 8], threeq: [28, 12], side: [86, 10] }, ground: true,
-      start: sym({
-        hip: [-6, 0, 0], knee: [8, 0, 0],
-        ikHands: { l: [-0.40, 1.49, -0.06], r: [0.40, 1.49, -0.06], poleL: [-0.52, 1.18, -0.24], poleR: [0.52, 1.18, -0.24] }
-      }),
-      peak: sym({
-        spine: [14, 0, 0], chest: [10, 0, 0], hip: [-94, 0, 0], knee: [102, 0, 0],
-        ikHands: { l: [-0.40, 1.14, 0.08], r: [0.40, 1.14, 0.08], poleL: [-0.52, 0.86, -0.14], poleR: [0.52, 0.86, -0.14] }
-      })
+      cam: [28, 12, 3.42, 0.90], camPresets: { front: [0, 8], threeq: [28, 12], side: [86, 10] }, ground: true,
+      barOnBack: true, // hands are solved from the bar on the upper back, so they never leave it
+      start: sym({ hip: [-6, 0, 0], knee: [8, 0, 0] }),
+      peak: sym({ spine: [14, 0, 0], chest: [10, 0, 0], hip: [-94, 0, 0], knee: [102, 0, 0] })
     },
     split_squat: {
       cam: [44, 14, 3.30, 0.88], ground: true,
@@ -471,6 +466,11 @@
     world[bEnd]  = m4AlignBasis(res.end, wDir2, upHint2, bDir2, bindUp);
   }
 
+  // Height and depth of a barbell resting on the upper back, following the chest bone as it leans
+  function backBar(chest) {
+    return [chest[13] + chest[5] * 0.14 - chest[9] * 0.09, chest[14] + chest[6] * 0.14 - chest[10] * 0.09];
+  }
+
   function computeSkinMatrices(joints, profileName, u, isIdle) {
     var prof = isIdle ? { start: IDLE_START, peak: IDLE_PEAK, cam: [0, 2, 3.72, 0.90], ground: true } : (PROFILES[profileName] || PROFILES.squat);
     var wave = cycleWave(u % 1);
@@ -509,6 +509,12 @@
       }
     }
 
+    if (!isIdle && prof.barOnBack) {
+      var bar = backBar(world[2]);
+      applyChainIK(world, joints, 5, 6, 7, [-0.40, bar[0], bar[1] + 0.02], [-0.52, bar[0] - 0.50, bar[1] - 0.12], [0, 0, 1]);
+      applyChainIK(world, joints, 8, 9, 10, [0.40, bar[0], bar[1] + 0.02], [0.52, bar[0] - 0.50, bar[1] - 0.12], [0, 0, 1]);
+    }
+
     if (!isIdle && prof.start.ikHands && prof.peak.ikHands) {
       var tL = lerp3(prof.start.ikHands.l, prof.peak.ikHands.l, p);
       var tR = lerp3(prof.start.ikHands.r, prof.peak.ikHands.r, p);
@@ -542,7 +548,7 @@
     return { bones: flat, worldJoints: world, p: p, phase: wave.phase, profile: prof };
   }
 
-  var exported = { PROFILES: PROFILES, computeSkinMatrices: computeSkinMatrices, cycleWave: cycleWave, solveTwoBoneIK: solveTwoBoneIK };
+  var exported = { PROFILES: PROFILES, computeSkinMatrices: computeSkinMatrices, cycleWave: cycleWave, backBar: backBar, solveTwoBoneIK: solveTwoBoneIK };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = exported;
   } else {

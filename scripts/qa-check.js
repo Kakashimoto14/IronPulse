@@ -153,4 +153,39 @@ const w3dSource = fs.readFileSync('assets/www/js/engine/webgl-3d.js', 'utf8');
 assert(w3dSource.includes('PHYSIQUE_MORPHS') && w3dSource.includes('uMorphA'), 'Missing 3D GPU physique morphing');
 console.log('[PASS] v3.0.0 2-Bone 3D IK, 8-Plan Physique Morphing & Smart Program Engine verified');
 
+// 8. Verify the sample athlete is complete, valid and can never overwrite real training data
+const store = {};
+globalThis.localStorage = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } };
+const DB = require('../assets/www/js/db.js');
+const Sample = require('../assets/www/js/data/sample-athlete.js');
+const sampleNow = Date.now();
+const sample = Sample.buildSampleState(DB.DEFAULT_STATE, sampleNow);
+assert(sample.sessions.length >= 24, 'Sample athlete should have at least 24 sessions');
+for (const sess of sample.sessions) {
+  assert(sess.completedAt < sampleNow, 'Sample session dated in the future');
+  assert(sess.totalVolumeKg > 0 && sess.completedSets > 0, 'Empty sample session ' + sess.id);
+  for (const item of sess.exercises) assert(Data.EXERCISE_MAP[item.exerciseId], 'Unknown sample exercise ' + item.exerciseId);
+}
+for (const lift of ['barbell_bench', 'barbell_squat', 'conventional_deadlift']) {
+  assert(sample.prs[lift] && sample.prs[lift].e1rm > 0, 'Sample athlete is missing a record for ' + lift);
+}
+DB.saveState(sample);
+assert.deepStrictEqual(store, {}, 'Sample athlete must never be written to storage');
+const restored = DB.normalizeState({ profile: { name: 'Old backup' }, sessions: null, isSample: true });
+assert(Array.isArray(restored.sessions) && restored.profile.unit === 'kg' && !restored.isSample, 'Partial backup was not repaired');
+DB.saveState(restored);
+assert.strictEqual(DB.loadState().profile.name, 'Old backup', 'Restored backup was not saved');
+console.log('[PASS] Sample athlete (' + sample.sessions.length + ' sessions) and backup repair verified');
+
+// 9. Squat hands stay on the bar through the whole rep
+for (const u of [0, 0.15, 0.3, 0.45, 0.6, 0.8]) {
+  const res = Kin3D.computeSkinMatrices(testJoints, 'squat', u, false);
+  const bar = Kin3D.backBar(res.worldJoints[2]);
+  for (const wrist of [7, 10]) {
+    const gap = Math.hypot(res.worldJoints[wrist][13] - bar[0], res.worldJoints[wrist][14] - bar[1]);
+    assert(gap < 0.06, 'Squat hand is ' + gap.toFixed(3) + ' m off the bar at u=' + u);
+  }
+}
+console.log('[PASS] Back squat grip verified');
+
 console.log('=== ALL QA CHECKS PASSED ===');

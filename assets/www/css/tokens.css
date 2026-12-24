@@ -1,20 +1,58 @@
+/* Fonts are bundled so the app looks the same on every phone, offline (SIL OFL, see fonts/OFL.txt) */
+@font-face {
+  font-family: 'Barlow';
+  src: url('../fonts/barlow-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Barlow';
+  src: url('../fonts/barlow-latin-500-normal.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Barlow';
+  src: url('../fonts/barlow-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('../fonts/barlow-condensed-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('../fonts/barlow-condensed-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
 :root {
-  /* Sculptural Obsidian, Raw Clay & Terracotta Gallery Palette */
-  --bg-iron: #060709;
-  --bg-plate: #0E1015;
-  --bg-knurl: #161921;
-  --bg-elevated: #1F232F;
-  --line-steel: rgba(235, 224, 212, 0.075);
-  --line-strong: rgba(235, 224, 212, 0.14);
+  /* Black iron, cool steel, one hot accent */
+  --bg-iron: #0B0C0E;
+  --bg-plate: #121417;
+  --bg-knurl: #1A1D21;
+  --bg-elevated: #272B31;
+  --line-steel: rgba(226, 232, 240, 0.09);
+  --line-strong: rgba(226, 232, 240, 0.18);
 
   --ink-chalk: #F6F4F0;
-  --ink-sand: #D5C5B5;
-  --ink-dim: #C7CBD6;
-  --ink-slate: #868D9E;
-  --ink-muted: #565D6F;
+  --ink-sand: #D3D8DE;
+  --ink-dim: #C8CDD3;
+  --ink-slate: #969DA7;
+  --ink-muted: #5E656E;
 
   /* Restrained High-Contrast Semantic Accents */
   --signal-crimson: #E8412C;
+  --cta: #D63C20; /* white text on this passes 4.5:1 */
   --signal-crimson-hover: #F3533E;
   --signal-crimson-dim: rgba(232, 65, 44, 0.14);
   --signal-cobalt: #4F7CFF;
@@ -25,18 +63,18 @@
   --signal-olive-dim: rgba(16, 185, 129, 0.14);
 
   /* Editorial Typography */
-  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', 'SF Mono', 'Roboto Mono', ui-monospace, monospace;
+  --font-display: 'Barlow Condensed', 'Roboto Condensed', 'Arial Narrow', sans-serif;
+  --font-body: 'Barlow', Roboto, 'Segoe UI', sans-serif;
+  --font-mono: 'Barlow', Roboto, 'Segoe UI', sans-serif; /* figures, set with tabular-nums */
 
   /* Motion & Geometry */
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-snap: cubic-bezier(0.34, 1.35, 0.64, 1);
-  --radius-xs: 8px;
-  --radius-sm: 14px;
-  --radius-md: 22px;
+  --radius-xs: 5px;
+  --radius-sm: 7px;
+  --radius-md: 10px;
   --radius-pill: 999px;
-  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.36);
+  --shadow-card: none;
   --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.56);
   --dock-h: 72px;
   --safe-top: env(safe-area-inset-top, 0px);

@@ -62,20 +62,33 @@
     } catch (ignored) {}
   }
 
+  // Fill anything a partial or older save is missing, so a restored backup can never break a screen
+  function normalizeState(parsed) {
+    var base = deepClone(DEFAULT_STATE);
+    var next = Object.assign(base, parsed, {
+      profile: Object.assign(deepClone(DEFAULT_STATE.profile), parsed.profile || {})
+    });
+    ['sessions', 'bodyLogs', 'measurements', 'favorites'].forEach(function (key) {
+      if (!Array.isArray(next[key])) next[key] = [];
+    });
+    if (!next.prs || typeof next.prs !== 'object') next.prs = {};
+    if (!next.program || !Array.isArray(next.program.days) || next.program.days.length === 0) next.program = null;
+    delete next.isSample;
+    return next;
+  }
+
   function loadState() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return deepClone(DEFAULT_STATE);
-      var parsed = JSON.parse(raw);
-      return Object.assign(deepClone(DEFAULT_STATE), parsed, {
-        profile: Object.assign(deepClone(DEFAULT_STATE.profile), parsed.profile || {})
-      });
+      return normalizeState(JSON.parse(raw));
     } catch (e) {
       return deepClone(DEFAULT_STATE);
     }
   }
 
   function saveState(state) {
+    if (state.isSample) return; // the sample athlete lives in memory only
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       mirrorToIndexedDB(state);
@@ -161,9 +174,12 @@
   };
 
   root.IronPulseDB = {
+    DEFAULT_STATE: DEFAULT_STATE,
+    normalizeState: normalizeState,
     loadState: loadState,
     saveState: saveState,
     getExerciseHistory: getExerciseHistory,
     Native: Native
   };
+  if (typeof module !== 'undefined' && module.exports) module.exports = root.IronPulseDB;
 })(typeof window !== 'undefined' ? window : globalThis);

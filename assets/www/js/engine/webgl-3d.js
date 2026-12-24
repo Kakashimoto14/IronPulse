@@ -450,7 +450,7 @@
   ].join('\n');
 
   var FS_PROP = [
-    'precision mediump float;',
+    'precision highp float;', // phone GPUs run mediump at 16 bits, which breaks up the floor grid
     'varying vec3 vWorldPos;',
     'varying vec3 vNormal;',
     'uniform vec3 uCamPos;',
@@ -635,6 +635,7 @@
     var camDist = (options && options.initialDist != null) ? options.initialDist : (mode === 'explorer' ? 3.50 : 2.85);
     var camTargetY = (options && options.targetY != null) ? options.targetY : 0.90;
     var userDragged = false;
+    var swayDeg = 0;
     var dragging = false;
     var pinchDist = 0;
     var downX = 0, downY = 0, lastX = 0, lastY = 0, movedDist = 0;
@@ -690,13 +691,17 @@
       e.preventDefault();
     }
 
-    canvas.addEventListener('mousedown', onDown);
-    root.addEventListener('mousemove', onMove);
-    root.addEventListener('mouseup', onUp);
-    canvas.addEventListener('wheel', onWheel, { passive: false });
-    canvas.addEventListener('touchstart', onDown, { passive: true });
-    canvas.addEventListener('touchmove', onMove, { passive: false });
-    canvas.addEventListener('touchend', onUp, { passive: true });
+    // Showcase scenes (welcome, today) are decorative: they must never capture a scroll gesture
+    var showcase = !!(options && options.showcase);
+    if (!showcase) {
+      canvas.addEventListener('mousedown', onDown);
+      root.addEventListener('mousemove', onMove);
+      root.addEventListener('mouseup', onUp);
+      canvas.addEventListener('wheel', onWheel, { passive: false });
+      canvas.addEventListener('touchstart', onDown, { passive: true });
+      canvas.addEventListener('touchmove', onMove, { passive: false });
+      canvas.addEventListener('touchend', onUp, { passive: true });
+    }
 
     var lastExerciseId = '';
     var lastSkinResult = null;
@@ -798,7 +803,10 @@
         var bl = Math.hypot(bx, by, bz) || 0.4;
         var ux = bx / bl, uy = by / bl, uz = bz / bl;
         var cx = (lH[0] + rH[0]) * 0.5, cy = (lH[1] + rH[1]) * 0.5, cz = (lH[2] + rH[2]) * 0.5;
-        if (ex.kinematics === 'squat') { cy = wj[2][13] + 0.14; cz = wj[2][14] - 0.07; }
+        if (prof.barOnBack) {
+          var rest = root.IronPulseKinematics3D.backBar(wj[2]);
+          cy = rest[0]; cz = rest[1];
+        }
         var halfLen = 0.88;
         drawProp(cylGeom, m4Segment(cx - ux*halfLen, cy - uy*halfLen, cz - uz*halfLen, cx + ux*halfLen, cy + uy*halfLen, cz + uz*halfLen, 0.019), [0.64, 0.65, 0.67], 0.86);
         [-1, 1].forEach(function (s) {
@@ -933,7 +941,9 @@
         effectiveDist = camDist * (1.0 + (aspect - 1.25) * 0.14);
       }
 
-      var yr = camYaw * Math.PI / 180;
+      if (options && options.distScale) effectiveDist *= options.distScale;
+
+      var yr = (camYaw + swayDeg) * Math.PI / 180;
       var pr = camPitch * Math.PI / 180;
       var cx = Math.sin(yr) * Math.cos(pr) * effectiveDist;
       var cy = camTargetY + Math.sin(pr) * effectiveDist;
@@ -971,13 +981,38 @@
     }
 
     var rafId = null, lastTs = 0, u = 0, paused = false, speed = 1.0;
+    var elapsed = 0, onScreen = true, firstFrame = true;
+    var reduceMotion = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (showcase && reduceMotion) { paused = true; u = 0.3; }
+
+    // Stop drawing while scrolled out of view: saves battery and keeps scrolling smooth
+    var viewObserver = null;
+    if (root.IntersectionObserver) {
+      viewObserver = new root.IntersectionObserver(function (entries) {
+        onScreen = entries[entries.length - 1].isIntersecting;
+      });
+      viewObserver.observe(canvas);
+    }
+
     function tick(ts) {
       if (!lastTs) lastTs = ts;
       var dt = Math.min(0.05, (ts - lastTs) / 1000);
       lastTs = ts;
+      if (!onScreen) {
+        rafId = root.requestAnimationFrame(tick);
+        return;
+      }
+      if (showcase && !paused) {
+        elapsed += dt;
+        swayDeg = Math.sin(elapsed * 0.35) * 16;
+      }
       if (!paused) u = (u + dt * (mode === 'explorer' ? 0.16 : 0.34) * speed) % 1;
       var cfg = options.getConfig();
       var res = renderFrame(cfg, u);
+      if (firstFrame && res) {
+        firstFrame = false;
+        canvas.classList.add('gl-ready');
+      }
       if (options.onFrame && res) options.onFrame(res, u);
       rafId = root.requestAnimationFrame(tick);
     }
@@ -987,6 +1022,7 @@
       stop: function () {
         if (rafId) root.cancelAnimationFrame(rafId);
         rafId = null;
+        if (viewObserver) viewObserver.disconnect();
         canvas.removeEventListener('mousedown', onDown);
         root.removeEventListener('mousemove', onMove);
         root.removeEventListener('mouseup', onUp);

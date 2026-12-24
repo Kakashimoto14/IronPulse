@@ -73,7 +73,7 @@
     var cx = x || root.innerWidth * 0.5;
     var cy = y || root.innerHeight * 0.55;
     rings.push({ x: cx, y: cy, radius: 8, speed: 5.5, alpha: 0.85, color: '#22C55E', width: 2.5 });
-    var palette = ['#22C55E', '#F4F4F2', '#E11D2E'];
+    var palette = ['#22C55E', '#F4F4F2', '#E8412C'];
     for (var i = 0; i < 18; i++) {
       var a = (Math.PI * 2 * i) / 18 + (Math.random() - 0.5) * 0.3;
       var sp = 2.5 + Math.random() * 5.2;
@@ -96,8 +96,8 @@
     var cx = root.innerWidth * 0.5;
     var cy = root.innerHeight * 0.38;
     rings.push({ x: cx, y: cy, radius: 14, speed: 9.5, alpha: 0.95, color: '#D97706', width: 4 });
-    rings.push({ x: cx, y: cy, radius: 6, speed: 6.8, alpha: 0.9, color: '#E11D2E', width: 3 });
-    var palette = ['#D97706', '#E11D2E', '#F4F4F2', '#F59E0B'];
+    rings.push({ x: cx, y: cy, radius: 6, speed: 6.8, alpha: 0.9, color: '#E8412C', width: 3 });
+    var palette = ['#D97706', '#E8412C', '#F4F4F2', '#F59E0B'];
     for (var i = 0; i < 42; i++) {
       var a = Math.random() * Math.PI * 2;
       var sp = 3.5 + Math.random() * 8.5;
@@ -135,9 +135,9 @@
     if (!ensureCanvas()) return;
     var cx = root.innerWidth * 0.5;
     var cy = root.innerHeight * 0.45;
-    rings.push({ x: cx, y: cy, radius: 12, speed: 11, alpha: 1, color: '#E11D2E', width: 5 });
+    rings.push({ x: cx, y: cy, radius: 12, speed: 11, alpha: 1, color: '#E8412C', width: 5 });
     rings.push({ x: cx, y: cy, radius: 22, speed: 8, alpha: 0.9, color: '#F4F4F2', width: 3 });
-    var palette = ['#E11D2E', '#22C55E', '#D97706', '#F4F4F2'];
+    var palette = ['#E8412C', '#F6F4F0', '#8E95A0', '#F4F4F2'];
     for (var i = 0; i < 64; i++) {
       var a = Math.random() * Math.PI * 2;
       var sp = 4 + Math.random() * 10;

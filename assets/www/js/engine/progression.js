@@ -34,8 +34,8 @@
       return {
         weight: isBodyweight ? 0 : (category === 'compound' ? 20 : 8),
         reps: minR,
-        badge: 'BASELINE SET',
-        reason: 'Establish clean technique at ' + minR + '-' + maxR + ' reps.'
+        badge: 'First time',
+        reason: 'Find a weight you can lift cleanly for ' + minR + ' to ' + maxR + ' reps.'
       };
     }
 
@@ -45,8 +45,8 @@
       return {
         weight: isBodyweight ? 0 : 20,
         reps: minR,
-        badge: 'BASELINE SET',
-        reason: 'Complete all working sets to unlock auto-progression.'
+        badge: 'First time',
+        reason: 'Finish every working set and the app will plan your next jump.'
       };
     }
 
@@ -63,8 +63,8 @@
         return {
           weight: topWeight,
           reps: maxR + 2,
-          badge: '+2 REPS / NEXT LEVERAGE',
-          reason: 'Hit top of range cleanly. Push +2 reps or add load/harder variation.'
+          badge: 'Add 2 reps',
+          reason: 'You hit the top of the range cleanly. Add 2 reps, or move to a harder variation.'
         };
       }
       var jump = category === 'compound' ? 2.5 : 1.25;
@@ -72,8 +72,8 @@
       return {
         weight: nextW,
         reps: minR,
-        badge: 'LOAD UP +' + jump + ' KG',
-        reason: 'Cleared ' + maxR + ' reps across sets. Progress load and build back from ' + minR + ' reps.'
+        badge: 'Add ' + jump + ' kg',
+        reason: 'You cleared ' + maxR + ' reps on every set. Go heavier and build back up from ' + minR + '.'
       };
     }
 
@@ -81,16 +81,16 @@
       return {
         weight: topWeight,
         reps: minR,
-        badge: 'HOLD & CONSOLIDATE',
-        reason: 'Last session hit max failure below range. Hold weight and own crisp form.'
+        badge: 'Hold the weight',
+        reason: 'Last session reached failure below the range. Keep the weight and clean up the form.'
       };
     }
 
     return {
       weight: topWeight,
       reps: Math.min(maxR, minDoneReps + 1),
-      badge: 'PUSH +1 REP',
-      reason: 'Double progression: add 1 clean rep per set until you clear ' + maxR + ' reps.'
+      badge: 'Add 1 rep',
+      reason: 'Add one clean rep per set until you clear ' + maxR + ' reps, then go heavier.'
     };
   }
 
@@ -135,11 +135,20 @@
       hinge: isFemale ? [0.95, 1.35, 1.75, 2.15] : [1.35, 1.85, 2.35, 2.85]
     };
     var t = tables[liftType] || tables.press;
-    if (ratio >= t[3]) return { tier: 'ELITE', ratio: ratio.toFixed(2) };
-    if (ratio >= t[2]) return { tier: 'ADVANCED', ratio: ratio.toFixed(2) };
-    if (ratio >= t[1]) return { tier: 'INTERMEDIATE', ratio: ratio.toFixed(2) };
-    if (ratio >= t[0]) return { tier: 'NOVICE', ratio: ratio.toFixed(2) };
-    return { tier: 'FOUNDATION', ratio: ratio.toFixed(2) };
+    var names = ['FOUNDATION', 'NOVICE', 'INTERMEDIATE', 'ADVANCED', 'ELITE'];
+    var level = 0;
+    while (level < t.length && ratio >= t[level]) level++;
+    var floor = level === 0 ? 0 : t[level - 1];
+    var ceiling = level < t.length ? t[level] : null;
+    return {
+      tier: names[level],
+      ratio: ratio.toFixed(2),
+      level: level,
+      // How far through the current level, and the lift that reaches the next one
+      progress: ceiling === null ? 1 : (ratio - floor) / (ceiling - floor),
+      nextTier: ceiling === null ? null : names[level + 1],
+      nextKg: ceiling === null ? null : Math.ceil(ceiling * bw * 2) / 2
+    };
   }
 
   function shouldSuggestDeload(sessions) {

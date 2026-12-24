@@ -116,16 +116,18 @@
   left: 50%;
   transform: translate3d(-50%, -130%, 0);
   z-index: 950;
-  background: var(--signal-amber);
+  background: var(--ink-chalk);
   color: #0B0C0E;
-  border: 2px solid var(--ink-chalk);
-  padding: 10px 18px;
+  border-radius: var(--radius-sm);
+  padding: 11px 18px;
   font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 900;
-  letter-spacing: 0.12em;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: 0;
   text-transform: uppercase;
-  white-space: nowrap;
+  width: max-content;
+  max-width: calc(100% - 28px);
   pointer-events: none;
   display: none;
 }
@@ -142,4 +144,15 @@
 
 .victory-card {
   animation: victoryPop 380ms var(--ease-spring) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pr-ignition-banner.active {
+    animation-duration: 2200ms !important;
+  }
+}
+
+/* In-place re-renders (switching day, closing a sheet) should not replay the entrance */
+.quiet .stagger-item {
+  animation: none;
 }
