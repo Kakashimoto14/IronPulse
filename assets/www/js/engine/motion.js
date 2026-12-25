@@ -327,11 +327,11 @@
   // Overhead and shoulder work
   def('ohp', { lift: true, cam: [30, 6, 3.35, 1.12, 0], gear: function (g) { g.barbell(); },
     pose: function (p) { return { P: [0, 0.922, 0], R: [-1, 0, 0], S: [mix(-7, -2, p), 0, 0], N: mix(-8, 2, p), arms: both({ g: [0.3, mix(1.42, 2.0, p), mix(0.17, 0.02, p)], a: OVER, e: [0.6, -1, mix(0.7, 0.2, p)] }), legs: stand(0.17) }; } });
-  def('lateral_raise', { lift: true, cam: [18, 6, 3.0, 1.0, 0], gear: twoDumbbells,
+  def('lateral_raise', { lift: true, cam: [24, 26, 3.0, 1.0, 0], gear: twoDumbbells,
     pose: function (p) { var a = mix(8, 86, p) * DEG; return { P: [0, 0.918, 0], R: [5, 0, 0], S: [2, 0, 0], arms: both({ u: [Math.sin(a), -Math.cos(a), 0.22], flex: 16, h: [-1, 0, 0], a: [0, 0.12, 1], shrug: -6 * p }), legs: stand(0.13) }; } });
-  def('rear_fly', { lift: true, cam: [36, 14, 3.0, 0.86, 0.15], gear: twoDumbbells,
+  def('rear_fly', { lift: true, cam: [36, 32, 3.0, 0.86, 0.15], gear: twoDumbbells,
     pose: function (p) { var a = mix(6, 84, p) * DEG; return { P: [0, 0.87, -0.14], R: [58, 0, 0], S: [12, 0, 0], N: -26, arms: both({ u: [Math.sin(a), -Math.cos(a), 0.05], flex: 16, h: [-1, 0, 0], a: [-0.3, 0, 1], reach: -8 * p }), legs: stand(0.14, 0.02) }; } });
-  def('shrug', { lift: true, cam: [24, 6, 3.0, 1.0, 0], gear: twoDumbbells,
+  def('shrug', { lift: true, cam: [152, 12, 3.0, 1.0, 0], gear: twoDumbbells,
     pose: function (p) { return { P: [0, 0.925, 0], R: [2, 0, 0], arms: both({ u: [0.14, -1, 0.02], flex: 6, h: [-1, 0, 0], a: NEUTRAL, shrug: 26 * p }), legs: stand(0.13) }; } });
   def('face_pull', { lift: true, cam: [56, 8, 3.1, 1.08, 0.3], gear: function (g, W) { tower(g, 0, 1.12, 1.62); var m = mul(add(W.gripL, W.gripR), 0.5), k = [m[0], m[1] + 0.01, m[2] + 0.16]; g.cable([0, 1.62, 1.06], k); g.rod(k, W.gripL, 0.013, 'rubber'); g.rod(k, W.gripR, 0.013, 'rubber'); g.hold('L', 0.05, 0.015, 'rubber'); g.hold('R', 0.05, 0.015, 'rubber'); },
     pose: function (p) { return { P: [0, 0.9, -0.06], R: [-4, 0, 0], S: [-2, 0, 0], arms: both({ g: [mix(0.08, 0.3, p), mix(1.46, 1.62, p), mix(0.6, 0.14, p)], a: [-0.25, mix(0.6, 1, p), 0], e: [1, 0.25, -0.5], reach: -10 * p }), legs: { L: { f: [0.13, 0.14] }, R: { f: [-0.13, -0.16] } } }; } });
@@ -350,7 +350,7 @@
   def('straight_arm_pulldown', { lift: true, cam: [64, 6, 3.2, 1.05, 0.25], gear: function (g, W) { tower(g, 0, 0.98, 2.05); g.straightBar(0.4, 0.014); g.cable([0, 2.05, 0.9], mul(add(W.gripL, W.gripR), 0.5)); },
     pose: function (p) { var a = mix(-22, 72, p) * DEG; return { P: [0, 0.9, -0.12], R: [mix(24, 12, p), 0, 0], S: [mix(4, 2, p), 0, 0], N: -10, arms: both({ g: [0.2, 1.3 - Math.sin(a) * 0.56, 0.02 + Math.cos(a) * 0.56], a: OVER, e: [1, 0, -0.4] }), legs: stand(0.13, -0.02) }; } });
   function hinged(o) { return function (p) { var a = o.arm(p); return { P: [0, o.y(p), o.z(p)], R: [o.r(p), 0, 0], S: [o.s ? o.s(p) : 0, 0, 0], N: o.n ? o.n(p) : -18, arms: both(a), legs: both({ f: [o.w || 0.15, 0], yaw: o.yaw == null ? 10 : o.yaw }) }; }; }
-  def('row', { lift: true, cam: [58, 8, 3.1, 0.82, 0.12], gear: function (g) { g.barbell(); },
+  def('row', { lift: true, cam: [58, 24, 3.1, 0.82, 0.12], gear: function (g) { g.barbell(); },
     pose: hinged({ y: function () { return 0.84; }, z: function () { return -0.2; }, r: function () { return 52; }, s: function (p) { return mix(6, 0, p); }, arm: function (p) { return { g: [0.31, mix(0.52, 0.85, p), mix(0.2, 0.05, p)], a: OVER, e: [0.55, 0.7, -0.8], reach: mix(6, -12, p) }; } }) });
   def('db_row', { lift: true, cam: [-52, 10, 2.95, 0.72, 0.1], hands: { L: 'flat' }, gear: function (g) { g.pad(0.14, B - 0.04, 0.02, 0.29, 0.08, 1.15); [-0.36, 0.4].forEach(function (z) { g.box(0.14, 0.18, z, 0.06, 0.36, 0.06, 'frame'); g.box(0.14, 0.025, z, 0.46, 0.05, 0.06, 'frame'); }); g.dumbbell('R'); },
     pose: function (p) { return { P: [0.0, 0.81, -0.3], R: [74, 0, 0], S: [2, mix(0, 4, p), 0], N: -20,
@@ -417,11 +417,11 @@
     pose: function (p) { return { P: [0, B + 0.1, 0.06], R: [2, 0, 0], S: [6, 0, 0], N: 4, arms: both({ g: [0.13, 0.67 + 0.1 * p, 0.42], a: [-1, 0, 0], e: [1, -0.3, -0.6] }), legs: both(calfFoot(0.13, 0.42, 0.1, mix(-14, 34, p))) }; } });
 
   // Hinges
-  def('rdl', { cam: [60, 6, 3.2, 0.86, 0.02], gear: function (g) { g.barbell(null, 3); },
+  def('rdl', { cam: [122, 6, 3.2, 0.86, 0.02], gear: function (g) { g.barbell(null, 3); },
     pose: hinged({ y: function (p) { return mix(0.922, 0.86, p); }, z: function (p) { return mix(0, -0.24, p); }, r: function (p) { return mix(2, 66, p); }, s: function (p) { return mix(-2, 0, p); }, n: function (p) { return mix(0, -24, p); }, w: 0.12, arm: function (p) { return { g: [0.27, mix(0.8, 0.46, p), mix(0.13, 0.13, p)], a: OVER, e: [1, 0, -0.5] }; } }) });
-  def('db_rdl', { cam: [56, 6, 3.2, 0.86, 0.02], gear: twoDumbbells,
+  def('db_rdl', { cam: [122, 6, 3.2, 0.86, 0.02], gear: twoDumbbells,
     pose: hinged({ y: function (p) { return mix(0.922, 0.86, p); }, z: function (p) { return mix(0, -0.24, p); }, r: function (p) { return mix(2, 66, p); }, n: function (p) { return mix(0, -24, p); }, w: 0.12, arm: function (p) { return { g: [mix(0.24, 0.2, p), mix(0.8, 0.44, p), 0.14], a: OVER, e: [1, 0, -0.5] }; } }) });
-  def('deadlift', { lift: true, cam: [56, 6, 3.3, 0.82, 0], gear: function (g) { g.barbell(null, 3); },
+  def('deadlift', { lift: true, cam: [122, 6, 3.3, 0.82, 0], gear: function (g) { g.barbell(null, 3); },
     pose: hinged({ y: function (p) { return mix(0.62, 0.925, p); }, z: function (p) { return mix(-0.3, 0, smooth(p)); }, r: function (p) { return mix(56, 0, Math.pow(p, 1.35)); }, s: function (p) { return mix(2, -3, p); }, n: function (p) { return mix(-22, 0, p); }, w: 0.13, arm: function (p) { return { g: [0.29, mix(0.225, 0.8, p), mix(0.1, 0.12, p)], a: OVER, e: [1, 0, -0.4] }; } }) });
   def('sumo_deadlift', { lift: true, cam: [36, 6, 3.3, 0.82, 0], gear: function (g) { g.barbell(null, 3); },
     pose: function (p) { return { P: [0, mix(0.56, 0.86, p), mix(-0.2, 0, p)], R: [mix(44, 0, Math.pow(p, 1.3)), 0, 0], S: [mix(2, -3, p), 0, 0], N: mix(-18, 0, p), arms: both({ g: [0.17, mix(0.225, 0.76, p), mix(0.07, 0.12, p)], a: OVER, e: [1, 0, -0.3] }), legs: both({ f: [0.37, -0.04], yaw: 38, k: [1, 0, 0.8] }) }; } });

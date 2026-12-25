@@ -26,9 +26,11 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.security.MessageDigest;
 
 public class IronPulseBridge {
@@ -153,19 +155,78 @@ public class IronPulseBridge {
         } catch (Exception ignored) {}
     }
 
+    private String pendingBackup;
+
+    // The person picks where the file goes: this phone, a card or a cloud folder of theirs
     @JavascriptInterface
-    public void shareBackup(String jsonPayload) {
+    public void saveBackup(final String json, final String fileName) {
         activity.runOnUiThread(() -> {
+            pendingBackup = json;
+            Intent create = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+            create.addCategory(Intent.CATEGORY_OPENABLE);
+            create.setType("application/json");
+            create.putExtra(Intent.EXTRA_TITLE, fileName);
             try {
-                Intent share = new Intent(Intent.ACTION_SEND);
-                share.setType("text/plain");
-                share.putExtra(Intent.EXTRA_SUBJECT, "IronPulse Workout Backup");
-                share.putExtra(Intent.EXTRA_TEXT, jsonPayload);
-                activity.startActivity(Intent.createChooser(share, "Export IronPulse Backup"));
+                activity.startActivityForResult(create, MainActivity.SAVE_BACKUP);
             } catch (Exception e) {
-                copyToClipboard(jsonPayload);
+                pendingBackup = null;
+                copyToClipboard(json);
             }
         });
+    }
+
+    void writeBackup(Uri uri) {
+        String json = pendingBackup;
+        pendingBackup = null;
+        if (uri == null || json == null) return;
+        boolean ok = false;
+        try (OutputStream out = activity.getContentResolver().openOutputStream(uri, "wt")) {
+            if (out != null) {
+                out.write(json.getBytes(StandardCharsets.UTF_8));
+                ok = true;
+            }
+        } catch (Exception ignored) {}
+        Toast.makeText(activity, ok ? "Backup saved" : "The backup could not be saved there", Toast.LENGTH_SHORT).show();
+    }
+
+    /* Body photos: private files that Android's own cloud backup skips */
+    private File photoFile(String id) {
+        if (id == null || !id.matches("[A-Za-z0-9-]{1,64}")) return null;
+        File dir = new File(activity.getNoBackupFilesDir(), "photos");
+        if (!dir.isDirectory() && !dir.mkdirs()) return null;
+        return new File(dir, id + ".jpg");
+    }
+
+    @JavascriptInterface
+    public boolean savePhoto(String id, String base64) {
+        File file = photoFile(id);
+        if (file == null || base64 == null) return false;
+        File part = new File(file.getPath() + ".part");
+        try (FileOutputStream out = new FileOutputStream(part)) {
+            out.write(Base64.decode(base64, Base64.DEFAULT));
+            out.getFD().sync();
+        } catch (Exception e) {
+            part.delete();
+            return false;
+        }
+        return part.renameTo(file);
+    }
+
+    @JavascriptInterface
+    public String loadPhoto(String id) {
+        File file = photoFile(id);
+        if (file == null || !file.isFile()) return "";
+        try {
+            return Base64.encodeToString(Files.readAllBytes(file.toPath()), Base64.NO_WRAP);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    @JavascriptInterface
+    public void deletePhoto(String id) {
+        File file = photoFile(id);
+        if (file != null) file.delete();
     }
 
     @JavascriptInterface
@@ -174,7 +235,7 @@ public class IronPulseBridge {
             ClipboardManager cb = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
             if (cb != null) {
                 cb.setPrimaryClip(ClipData.newPlainText("IronPulse", text));
-                Toast.makeText(activity, "Copied backup JSON to clipboard", Toast.LENGTH_SHORT).show();
+                Toast.makeText(activity, "Copied", Toast.LENGTH_SHORT).show();
             }
         });
     }

@@ -22,11 +22,11 @@ public class IronPulseWidgetProvider extends AppWidgetProvider {
     ) {
         SharedPreferences sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         sp.edit()
-            .putString("dayTitle", dayTitle != null ? dayTitle : "READY TO TRAIN")
-            .putString("focus", focus != null ? focus : "Tap to start session")
-            .putString("discipline", discipline != null ? discipline : "IRONPULSE")
-            .putString("readiness", readiness != null ? readiness : "100%")
-            .putString("sessionsLabel", sessionsLabel != null ? sessionsLabel : "0 DONE")
+            .putString("dayTitle", dayTitle != null ? dayTitle : "IronPulse")
+            .putString("focus", focus != null ? focus : "Tap to open")
+            .putString("discipline", discipline != null ? discipline : "")
+            .putString("readiness", readiness != null ? readiness : "")
+            .putString("sessionsLabel", sessionsLabel != null ? sessionsLabel : "")
             .apply();
 
         AppWidgetManager mgr = AppWidgetManager.getInstance(context);
@@ -43,11 +43,11 @@ public class IronPulseWidgetProvider extends AppWidgetProvider {
         SharedPreferences sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_ironpulse);
 
-        views.setTextViewText(R.id.widget_day_title, sp.getString("dayTitle", "IRONPULSE"));
-        views.setTextViewText(R.id.widget_focus, sp.getString("focus", "Tap to start your session"));
-        views.setTextViewText(R.id.widget_discipline, sp.getString("discipline", "STRENGTH"));
-        views.setTextViewText(R.id.widget_readiness, sp.getString("readiness", "100%"));
-        views.setTextViewText(R.id.widget_sessions, sp.getString("sessionsLabel", "0 DONE"));
+        views.setTextViewText(R.id.widget_day_title, sp.getString("dayTitle", "IronPulse"));
+        views.setTextViewText(R.id.widget_focus, sp.getString("focus", "Tap to build your plan"));
+        views.setTextViewText(R.id.widget_discipline, sp.getString("discipline", ""));
+        views.setTextViewText(R.id.widget_readiness, sp.getString("readiness", ""));
+        views.setTextViewText(R.id.widget_sessions, sp.getString("sessionsLabel", ""));
 
         Intent launch = new Intent(context, MainActivity.class);
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);

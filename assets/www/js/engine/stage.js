@@ -296,7 +296,8 @@
       var a = yaw * Math.PI / 180, b = pitch * Math.PI / 180, x = [Math.cos(a), 0, -Math.sin(a)], y = [-Math.sin(a) * Math.sin(b), Math.cos(b), -Math.cos(a) * Math.sin(b)], lo = [9, 9], hi = [-9, -9], cz = 0, n = 0;
       [0, 0.5, 1].forEach(function (p) {
         var W = Motion.solve(J, mv.pose(p), k);
-        [V.add(W.head.p, V.qRot(W.head.q, [0, 0.16 * k, 0]))].concat(['pelvis', 'gripL', 'gripR', 'footL', 'footR', 'toeL', 'toeR', 'shinL', 'shinR', 'farm1L', 'farm1R'].map(function (b1) { return W[b1].p || W[b1]; })).forEach(function (q) {
+        var held = mv.gear ? [W.gripL, W.gripR].reduce(function (l, g) { return l.concat([V.add(g, [0, 0.17 * k, 0]), V.add(g, [0, -0.1 * k, 0])]); }, []) : [];
+        [V.add(W.head.p, V.qRot(W.head.q, [0, 0.16 * k, 0]))].concat(held, ['pelvis', 'gripL', 'gripR', 'footL', 'footR', 'toeL', 'toeR', 'shinL', 'shinR', 'farm1L', 'farm1R'].map(function (b1) { return W[b1].p || W[b1]; })).forEach(function (q) {
           var sx = V.dot(q, x), sy = V.dot(q, y); lo = [Math.min(lo[0], sx), Math.min(lo[1], sy)]; hi = [Math.max(hi[0], sx), Math.max(hi[1], sy)]; cz += q[2]; n++;
         });
       });

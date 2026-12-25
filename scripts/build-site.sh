@@ -4,12 +4,10 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+bash scripts/fetch-vision.sh
 rm -rf site
 mkdir -p site/app
 cp -R docs/. site/
 cp -R assets/www/. site/app/
 touch site/.nojekyll
-
-# The avatar files are source data for the mesh tools; the app never loads them (3 MB saved)
-rm -f site/app/js/data/avatar-male.js site/app/js/data/avatar-female.js
 echo "Built site/ ($(du -sh site | cut -f1))"

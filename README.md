@@ -1,45 +1,49 @@
 # IronPulse
 
-**See the lift. Then do it.** A strength coach for Android that shows 41 exercises in 3D, builds a plan around your week, and logs your training with no signal and no account.
+**Train like it matters.** A training app for Android: a plan that adapts, 75 exercises in 3D, a food log and guided body checks. No account, and it works without internet.
 
 [Download the latest APK](https://github.com/Kakashimoto14/IronPulse/releases/latest) (Android 8 or newer, free)
 
 <p>
-  <img src="docs/img/today.webp" width="24%" alt="Today screen with a 3D figure doing a squat" />
-  <img src="docs/img/tutor.webp" width="24%" alt="Bench press tutor in 3D" />
+  <img src="docs/img/today.webp" width="24%" alt="Today screen with the next session" />
+  <img src="docs/img/move.webp" width="24%" alt="Deadlift page with the 3D figure" />
   <img src="docs/img/session.webp" width="24%" alt="Logging sets with a rest timer" />
-  <img src="docs/img/stats.webp" width="24%" alt="Eight week training grid and strength levels" />
+  <img src="docs/img/compare.webp" width="24%" alt="Two body checks compared with a slider" />
 </p>
 
 ## What it does
 
-- **3D tutor.** Turn the figure, slow it down or scrub through a rep. Working muscles light up. Every lift has cues, common mistakes, swaps and easier or harder versions.
-- **A plan that fits.** Six questions set the goal, days, equipment, sleep and joints to protect. Eight goals: strength, mass, aesthetics, arm wrestling, calisthenics, athletic power, combat and powerbuilding.
-- **Fast logging.** Weights and reps are filled in from last time, going up when you have earned it. The rest timer starts when a set is ticked.
-- **Progress.** Training grid, strength levels for your bodyweight, 1-rep max trends, body measurements and a muscle recovery map.
-- **Sample athlete.** "Look around with sample data" opens eight weeks of training to explore. It lives in memory only and never touches real data.
+- **Plan.** Built from your goal, days, time, equipment, weak points and sore joints. Sessions are a queue, so moving or missing a day never skips one. Any day can be shortened, eased or moved to other equipment, and every lift can be swapped or edited.
+- **Coach.** Weights and reps come from what you did last time and how many reps you had left, with the reason next to the number. Five-week blocks end in an easy week.
+- **3D studio.** Turn the figure, slow it down, tap a muscle to find exercises. Working muscles turn red.
+- **Food.** 209 foods including Filipino dishes, your own foods, quick repeats. The calorie target follows your logged food and weight once there are two weeks of both.
+- **Body check.** The camera guides you into the same pose from the front, side and back and takes the photos itself. Later checks are lined up, measured and reviewed. For adults only; photos never leave the phone.
+- **Sample data.** "Look around first" opens twelve weeks of training to explore. It is never saved.
 
 ## How it is built
 
 | Part | Choice |
 |---|---|
-| 3D | Custom WebGL renderer with skeletal animation and two-bone inverse kinematics, no 3D library |
-| Interface | Plain JavaScript and CSS, no framework, fonts bundled ([SIL OFL](assets/www/fonts/OFL.txt)) |
-| Storage | `localStorage` with an IndexedDB mirror, JSON backup and restore |
-| Android | Small Java shell: WebView, home screen widget, vibration, tones, in-app updates |
+| 3D | Own WebGL renderer and movement code, no 3D library. The body comes from the CC0 MakeHuman mesh ([how](tools/figure/README.md)) |
+| Body check | MediaPipe pose and outline models, running on the phone. Fetched at build time by `scripts/fetch-vision.sh`, pinned by checksum |
+| Food data | USDA National Nutrient Database, public domain, plus estimated dishes ([how](tools/food/README.md)) |
+| Interface | Plain JavaScript and CSS, no framework. Archivo typeface ([SIL OFL](assets/www/fonts/OFL.txt)) |
+| Storage | `localStorage` with an IndexedDB mirror, backup files. Body photos are private files left out of Android's cloud backup |
+| Android | Small Java shell: WebView, camera, home screen widget, vibration, tones, in-app updates |
 | Build | No Gradle. `aapt`, `javac`, `d8`, `zipalign` and `apksigner`, run by GitHub Actions |
 
 ## Run it
 
 ```bash
-# The app, in a browser
-npx serve assets/www          # add #sample to the address for the sample athlete
+bash scripts/fetch-vision.sh   # once, for Body check
+npx serve assets/www           # add #sample to the address for sample data
 
 # The landing page with the app inside it
 ./scripts/build-site.sh && npx serve site
 
 # Checks (also run in CI before every build)
 node scripts/qa-check.js
+python3 scripts/device-smoke.py dist/IronPulse-v*.apk   # on a connected phone or emulator; erases the app's data there
 ```
 
 To put the landing page online, set **Settings > Pages > Source** to **GitHub Actions**, then run the **Publish website** workflow by hand.

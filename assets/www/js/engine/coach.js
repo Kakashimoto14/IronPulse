@@ -193,6 +193,9 @@
       return { id: 'd' + (di + 1), title: t[0] + (seen[key] > 1 ? ' ' + seen[key] : ''), focus: t[1], kind: key, exercises: list };
     });
 
+    // Without a bar or weights a pull day comes out empty, so train the whole body every time instead
+    if (p.split !== 'full' && days.some(function (d) { return d.exercises.length < 2; })) return buildProgram(Object.assign({}, profile, { split: 'full' }), now);
+
     // Give spare minutes to whichever muscle group is furthest below its weekly target
     var goal = targets(p);
     for (var guard = 0; guard < 60; guard++) {
@@ -245,7 +248,7 @@
   ];
   function sessionsInBlock(state) {
     var start = state.program ? state.program.blockStart || state.program.createdAt || 0 : 0;
-    return state.sessions.filter(function (s) { return s.completedAt >= start && !s.extra; }).length;
+    return state.sessions.filter(function (s) { return s.completedAt >= start && !s.extra; }).length + (state.program && state.program.ahead || 0);
   }
   // Weeks advance with sessions done, not with the calendar, so a missed week costs nothing
   function blockWeek(state) {
@@ -345,7 +348,7 @@
     state.sessions.forEach(function (s) { (s.exercises || []).forEach(function (e) {
       if (e.exerciseId !== id) return;
       var sets = (e.sets || []).filter(function (x) { return x.done && !x.warmup; });
-      if (sets.length) out.push({ date: s.completedAt, sets: sets, repRange: e.repRange });
+      if (sets.length) out.push({ date: s.completedAt, sets: sets, repRange: e.repRange, light: !!e.light });
     }); });
     return out;
   }
@@ -353,17 +356,26 @@
     return sets.reduce(function (b, s) { var v = s.weight > 0 ? e1rm(s.weight, s.reps) : 0, bv = b ? (b.weight > 0 ? e1rm(b.weight, b.reps) : 0) : -1; return !b || v > bv || (v === bv && s.reps > b.reps) ? s : b; }, null);
   }
 
+  // No better set and no more reps in the last n sessions. A change in weight starts the count again
+  function stalled(h, n, ex) {
+    if (h.length < n + 1) return false;
+    function sum(x) { var b = best(x.sets, ex), at = x.sets.filter(function (s) { return s.weight >= b.weight - .01; }); return { w: b.weight, one: e1rm(b.weight, b.reps), reps: at.reduce(function (t, s) { return t + s.reps; }, 0) / at.length }; }
+    var ref = sum(h[h.length - n - 1]);
+    return ref.w > 0 && h.slice(-n).every(function (x) { var b = sum(x); return b.w >= ref.w * .97 && b.w <= ref.w + .01 && b.one <= ref.one && b.reps <= ref.reps + .2; });
+  }
+
   /* What to lift next time: add reps up to the top of the range, then weight. Reps left in the tank decide how fast. */
   function target(state, it) {
-    var ex = MAP[it.exerciseId], p = normalizeProfile(state.profile), h = history(state, ex.id), lo = it.repRange[0], hi = it.repRange[1];
+    var ex = MAP[it.exerciseId], p = normalizeProfile(state.profile), all = history(state, ex.id), h = all.filter(function (x) { return !x.light; }), lo = it.repRange[0], hi = it.repRange[1];
     var goalRir = it.rir == null ? 2 : it.rir, time = ex.load === 'time', r;
+    if (!h.length) h = all; // easy weeks do not set the next weight, unless they are all there is
     if (!h.length) r = { weight: firstWeight(ex, p), reps: lo, tag: 'First time', why: ex.load === 'body' || time ? 'Do as many clean ' + (time ? 'seconds' : 'reps') + ' as you can while leaving ' + goalRir + ' in reserve.' : 'A careful starting guess from your bodyweight. Change it if it feels wrong.' };
     else {
       var last = h[h.length - 1].sets, w = Math.max.apply(null, last.map(function (s) { return Number(s.weight) || 0; }));
       var top = last.filter(function (s) { return (Number(s.weight) || 0) >= w - 0.01; }), low = Math.min.apply(null, top.map(function (s) { return s.reps; }));
       var left = last.reduce(function (a, s) { return a + rirOf(s); }, 0) / last.length;
-      var stuck = h.length >= 4 && w > 0 && h.slice(-3).every(function (x) { var b = best(x.sets, ex), b0 = best(h[h.length - 4].sets, ex); return e1rm(b.weight, b.reps) <= e1rm(b0.weight, b0.reps); });
-      var days = (state._now || Date.now()) - h[h.length - 1].date;
+      var stuck = stalled(h, 3, ex);
+      var days = (state._now || Date.now()) - all[all.length - 1].date;
       if (days > 21 * 864e5 && w > 0) r = { weight: roundTo(w * .9, ex), reps: lo, tag: 'Ease back in', why: 'It has been ' + Math.round(days / 864e5) + ' days. Start about 10% lighter.' };
       else if (stuck) r = { weight: roundTo(w * .9, ex), reps: Math.min(hi, lo + 2), tag: 'Reset', why: 'No progress in three sessions. Drop about 10%, build back up, or swap the lift.' };
       else if (low >= hi && left >= .75) {
@@ -421,10 +433,8 @@
     var stalls = {};
     if (state.program) state.program.days.forEach(function (d) { d.exercises.forEach(function (it) {
       if (stalls[it.exerciseId]) return; stalls[it.exerciseId] = 1;
-      var h = history(state, it.exerciseId), ex = MAP[it.exerciseId];
-      if (h.length < 5 || !ex) return;
-      var ref = best(h[h.length - 5].sets, ex);
-      if (ref.weight > 0 && h.slice(-4).every(function (x) { var b = best(x.sets, ex); return e1rm(b.weight, b.reps) <= e1rm(ref.weight, ref.reps); })) {
+      var h = history(state, it.exerciseId).filter(function (x) { return !x.light; }), ex = MAP[it.exerciseId];
+      if (ex && stalled(h, 4, ex)) {
         var alt = D.alternatives(it.exerciseId, p.gear).filter(function (a) { return a.pattern === ex.pattern; })[0];
         if (alt) out.push({ id: 'swap', from: ex.id, to: alt.id, title: ex.name + ' is stuck', text: 'Four sessions without a better set. Try ' + alt.name + ' for a few weeks.' });
       }

@@ -1,12 +1,16 @@
 # IronPulse Changelog
 
 ## Unreleased
-- **Welcome screen and sample athlete:** the app opens on a live 3D lifter instead of a form. "Look around with sample data" shows eight weeks of training without touching stored data. Also in Athlete > Show someone the app, or by adding `#sample` to the address in a browser.
-- **New look:** black iron, steel and one hot accent, condensed headings, bundled fonts, plainer wording throughout.
-- **Today:** the next session leads with its first lift moving in 3D, the working weight for each exercise and an estimated duration.
-- **Stats:** eight week training grid, strength levels with the weight that reaches the next one, charts that can be read by touch.
-- **Fixed:** tapping a muscle on the map threw an error and never highlighted it; the 3D view in a workout died after opening the form guide; squat hands floated off the bar; un-ticking a set kept its record; swapping a lift kept the old weights; a workout with no sets was logged; the rest timer drifted in the background; weekly sets were counted twice for lifts that train two parts of one muscle group; the record banner was cut off on phones; switching units during setup cleared the name and mislabelled bodyweight; an incomplete backup could break the app.
-- **Landing page:** rebuilt in `docs/`, with the app running inside it. Published by hand through the Publish website workflow.
+A rebuild of the whole app. Saved plans, sessions and records from earlier versions carry over.
+
+- **New figure:** one smooth, faceless, anatomically shaped body (male and female) for the tutor and the 3D studio, with soft shadows and real equipment. Replaces the old block-built body and the studio photos.
+- **New design:** black, bone and one red, Archivo type, a new logo, icon and widget. Five tabs: Today, Plan, Moves, Food, Progress.
+- **Planner:** sessions are a queue, so moving or missing a day never skips one. Adjust today for time, energy, sore joints or other equipment. Edit, swap and reorder lifts. 75 exercises, five-week blocks, weekly balance per muscle group.
+- **Coach:** weight targets use the reps you had left and explain themselves. A stalled lift resets once and builds back up.
+- **Food log:** 209 foods offline, Filipino dishes included, your own foods, and a target that learns from your log.
+- **Body check:** guided front, side and back photos, side-by-side comparison and a written review. Photos stay in private storage on the phone.
+- **Backups** are saved as a file to a place you choose. Body photos are not included.
+- **Checks:** new logic checks, and every build is opened on an Android emulator.
 
 ## v3.2.0
 - **Photorealistic Dual-View Studio HD Explorer (`studio-bodymap.js`, `assets/www/img/studio-*.jpg`):** Embedded ultra-crisp Front & Back matte porcelain Male & Female studio figures directly inside the Today & Tutor Explorers with interactive 1-tap muscle selection and glowing recovery overlays, plus a 1-tap `Studio HD | 3D Orbit` toggle.

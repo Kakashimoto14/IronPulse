@@ -1,20 +1,32 @@
 package com.kakashimoto.ironpulse;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.PermissionRequest;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
+    private static final int ASK_CAMERA = 1;
+    private static final int PICK_FILE = 2;
+    static final int SAVE_BACKUP = 3;
+
     private WebView webView;
+    private PermissionRequest cameraRequest;
+    private ValueCallback<Uri[]> fileCallback;
     private IronPulseBridge bridge;
 
     @Override
@@ -23,14 +35,14 @@ public class MainActivity extends Activity {
 
         Window window = getWindow();
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        window.setStatusBarColor(Color.parseColor("#0B0C0E"));
-        window.setNavigationBarColor(Color.parseColor("#0B0C0E"));
+        window.setStatusBarColor(Color.parseColor("#000000"));
+        window.setNavigationBarColor(Color.parseColor("#000000"));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             window.getDecorView().setSystemUiVisibility(0);
         }
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#0B0C0E"));
+        webView.setBackgroundColor(Color.parseColor("#000000"));
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setVerticalScrollBarEnabled(false);
         webView.setHorizontalScrollBarEnabled(false);
@@ -64,10 +76,69 @@ public class MainActivity extends Activity {
             public boolean onConsoleMessage(ConsoleMessage msg) {
                 return true;
             }
+
+            // The page may use the camera for Body check, and nothing else
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                runOnUiThread(() -> {
+                    boolean camera = false;
+                    for (String r : request.getResources()) camera |= PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r);
+                    if (!camera || !"file".equals(request.getOrigin().getScheme())) {
+                        request.deny();
+                    } else if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    } else {
+                        cameraRequest = request;
+                        requestPermissions(new String[]{Manifest.permission.CAMERA}, ASK_CAMERA);
+                    }
+                });
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
+                if (fileCallback != null) fileCallback.onReceiveValue(null);
+                fileCallback = callback;
+                boolean image = false;
+                for (String type : params.getAcceptTypes()) image |= type != null && type.startsWith("image/");
+                Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
+                pick.addCategory(Intent.CATEGORY_OPENABLE);
+                pick.setType(image ? "image/*" : "*/*");
+                try {
+                    startActivityForResult(pick, PICK_FILE);
+                    return true;
+                } catch (Exception e) {
+                    fileCallback = null;
+                    return false;
+                }
+            }
         });
 
         setContentView(webView);
         webView.loadUrl("file:///android_asset/www/index.html");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code != ASK_CAMERA || cameraRequest == null) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            cameraRequest.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+        } else {
+            cameraRequest.deny();
+        }
+        cameraRequest = null;
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        if (code == PICK_FILE && fileCallback != null) {
+            fileCallback.onReceiveValue(uri == null ? null : new Uri[]{uri});
+            fileCallback = null;
+        } else if (code == SAVE_BACKUP && bridge != null) {
+            bridge.writeBackup(uri);
+        }
     }
 
     @Override
