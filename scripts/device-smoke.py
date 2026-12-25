@@ -9,20 +9,6 @@ OUT = 'build/device'
 os.makedirs(OUT, exist_ok=True)
 
 
-# TEMPORARY: pictures in the log
-def pic(name):
-    import base64, struct, zlib
-    d = adb('exec-out', 'screencap', binary=True)
-    w, h = struct.unpack('<II', d[:8]); d = d[len(d) - w * h * 4:]; k = 4; rows = b''
-    for y in range(0, h - k, k):
-        r = d[y * w * 4:(y + 1) * w * 4]; px = bytearray((w // k) * 3)
-        for c in range(3): px[c::3] = r[c::4 * k][:w // k]
-        rows += b'\0' + bytes(px)
-    def ch(t, b): return struct.pack('>I', len(b)) + t + b + struct.pack('>I', zlib.crc32(t + b))
-    png = b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w // k, len(range(0, h - k, k)), 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(rows, 9)) + ch(b'IEND', b'')
-    print('PIC', name + '.png', base64.b64encode(png).decode(), flush=True)
-
-
 def adb(*args, binary=False):
     r = subprocess.run(['adb', *args], capture_output=True, timeout=180)
     return r.stdout if binary else r.stdout.decode(errors='replace')
@@ -31,7 +17,6 @@ def adb(*args, binary=False):
 def shot(name):
     with open(f'{OUT}/{name}.png', 'wb') as f:
         f.write(adb('exec-out', 'screencap', '-p', binary=True))
-    pic(name)
 
 
 def nodes():
