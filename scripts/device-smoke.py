@@ -9,6 +9,15 @@ OUT = 'build/device'
 os.makedirs(OUT, exist_ok=True)
 
 
+# TEMPORARY: pictures in the log
+def pics():
+    import base64, glob
+    for f in sorted(glob.glob(OUT + '/*.png')):
+        subprocess.run(['convert', f, '-resize', '270x', '-quality', '50', '/tmp/s.jpg'])
+        print('PIC', f, base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode(), flush=True)
+import atexit; atexit.register(pics)
+
+
 def adb(*args, binary=False):
     r = subprocess.run(['adb', *args], capture_output=True, timeout=180)
     return r.stdout if binary else r.stdout.decode(errors='replace')
@@ -84,8 +93,3 @@ crashes = [l for l in adb('logcat', '-d').splitlines() if 'FATAL EXCEPTION' in l
 if crashes:
     sys.exit('\n'.join(crashes))
 print('The app works on this device')
-# TEMPORARY: pictures in the log
-import base64, glob
-for f in sorted(glob.glob(OUT + '/*.png')):
-    subprocess.run(['convert', f, '-resize', '270x', '-quality', '50', '/tmp/s.jpg'])
-    print('PIC', f, base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode(), flush=True)
