@@ -44,7 +44,7 @@
     var first = !App.state.onboarded; at = 0;
     d = Coach.normalizeProfile(App.state.profile);
     d = JSON.parse(JSON.stringify(d)); if (first) { d.goal = ''; d.experience = ''; }
-    page = App.open({ label: 'Build my plan',
+    page = App.open({ label: 'Plan setup',
       html: function () { var s = STEPS[at]; return App.bar(first ? 'Your plan' : 'Change my plan') + '<div class="steps"><i style="width:' + Math.round((at + 1) / STEPS.length * 100) + '%"></i></div><div class="scroll pad"><h1 style="font-size:34px;margin:28px 0 24px">' + s.title + '</h1>' + s.html(d) + '</div><div class="foot"><button type="button" class="btn' + (at === STEPS.length - 1 ? '' : ' white') + '" data-do="obNext"' + (s.ok(d) ? '' : ' disabled') + '>' + (at === STEPS.length - 1 ? 'Build my plan' : 'Next') + '</button></div>'; },
       onBack: function () { if (STEPS[at].read) STEPS[at].read(d); if (at === 0) return true; at--; redraw(true); return false; } });
   };
