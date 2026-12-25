@@ -39,11 +39,13 @@ def nodes():
         return []
 
 
-def find(pattern, wait=40, must=True):
+def find(pattern, wait=40, must=True, instead=None):
     end = time.time() + wait
     while True:
         seen = nodes()
         for n in seen:
+            if instead and re.fullmatch(instead, n.get('text') or n.get('content-desc') or '', re.S):
+                return None
             if re.fullmatch(pattern, n.get('text') or n.get('content-desc') or '', re.S):
                 return n
         if time.time() > end:
@@ -58,7 +60,10 @@ def find(pattern, wait=40, must=True):
 def tap(pattern, then, wait=40):
     """Taps, then waits for what should come next. Slow emulators drop touches, so it tries three times."""
     for left in (2, 1, 0):
-        x1, y1, x2, y2 = map(int, re.findall(r'\d+', find(pattern, wait)['bounds']))
+        button = find(pattern, wait, instead=None if left == 2 else then)
+        if not button:
+            return
+        x1, y1, x2, y2 = map(int, re.findall(r'\d+', button['bounds']))
         adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
         print('tapped', pattern, (x1, y1, x2, y2), flush=True)
         if find(then, 15 if left else wait, must=not left):
