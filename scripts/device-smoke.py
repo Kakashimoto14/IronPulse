@@ -12,8 +12,10 @@ os.makedirs(OUT, exist_ok=True)
 # TEMPORARY: pictures in the log
 def pics():
     import base64, glob
+    subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--break-system-packages', 'pillow'])
+    from PIL import Image
     for f in sorted(glob.glob(OUT + '/*.png')):
-        subprocess.run(['convert', f, '-resize', '270x', '-quality', '50', '/tmp/s.jpg'])
+        i = Image.open(f).convert('RGB'); i.resize((270, i.height * 270 // i.width)).save('/tmp/s.jpg', quality=50)
         print('PIC', f, base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode(), flush=True)
 import atexit; atexit.register(pics)
 
