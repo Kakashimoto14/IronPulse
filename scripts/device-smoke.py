@@ -10,14 +10,17 @@ os.makedirs(OUT, exist_ok=True)
 
 
 # TEMPORARY: pictures in the log
-def pics():
-    import base64, glob
-    subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--break-system-packages', 'pillow'])
-    from PIL import Image
-    for f in sorted(glob.glob(OUT + '/*.png')):
-        i = Image.open(f).convert('RGB'); i.resize((270, i.height * 270 // i.width)).save('/tmp/s.jpg', quality=50)
-        print('PIC', f, base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode(), flush=True)
-import atexit; atexit.register(pics)
+def pic(name):
+    import base64, struct, zlib
+    d = adb('exec-out', 'screencap', binary=True)
+    w, h = struct.unpack('<II', d[:8]); d = d[len(d) - w * h * 4:]; k = 4; rows = b''
+    for y in range(0, h - k, k):
+        r = d[y * w * 4:(y + 1) * w * 4]; px = bytearray((w // k) * 3)
+        for c in range(3): px[c::3] = r[c::4 * k][:w // k]
+        rows += b'\0' + bytes(px)
+    def ch(t, b): return struct.pack('>I', len(b)) + t + b + struct.pack('>I', zlib.crc32(t + b))
+    png = b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w // k, len(range(0, h - k, k)), 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(rows, 9)) + ch(b'IEND', b'')
+    print('PIC', name + '.png', base64.b64encode(png).decode(), flush=True)
 
 
 def adb(*args, binary=False):
@@ -28,6 +31,7 @@ def adb(*args, binary=False):
 def shot(name):
     with open(f'{OUT}/{name}.png', 'wb') as f:
         f.write(adb('exec-out', 'screencap', '-p', binary=True))
+    pic(name)
 
 
 def nodes():
@@ -66,7 +70,7 @@ def tap(pattern, then, wait=40):
         x1, y1, x2, y2 = map(int, re.findall(r'\d+', button['bounds']))
         adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
         print('tapped', pattern, (x1, y1, x2, y2), flush=True)
-        if find(then, 15 if left else wait, must=not left):
+        if find(then, 45 if left else wait, must=not left):
             return
 
 
