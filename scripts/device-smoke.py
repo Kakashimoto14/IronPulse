@@ -28,7 +28,7 @@ def nodes():
         return []
 
 
-def find(pattern, wait=40):
+def find(pattern, wait=40, must=True):
     end = time.time() + wait
     while True:
         seen = nodes()
@@ -36,17 +36,22 @@ def find(pattern, wait=40):
             if re.fullmatch(pattern, n.get('text') or n.get('content-desc') or '', re.S):
                 return n
         if time.time() > end:
+            if not must:
+                return None
             shot('failed')
             words = [n.get('text') or n.get('content-desc') for n in seen]
             sys.exit(f'Never saw "{pattern}". On screen: {[w for w in words if w][:40]}')
         time.sleep(1)
 
 
-def tap(pattern, wait=40):
-    x1, y1, x2, y2 = map(int, re.findall(r'\d+', find(pattern, wait)['bounds']))
-    adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
-    time.sleep(1.5)
-    print('tapped', pattern, flush=True)
+def tap(pattern, then, wait=40):
+    """Taps, then waits for what should come next. Slow emulators drop touches, so it tries three times."""
+    for left in (2, 1, 0):
+        x1, y1, x2, y2 = map(int, re.findall(r'\d+', find(pattern, wait)['bounds']))
+        adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+        print('tapped', pattern, (x1, y1, x2, y2), flush=True)
+        if find(then, 15 if left else wait, must=not left):
+            return
 
 
 print(adb('install', '-r', sys.argv[1]).strip())
@@ -55,10 +60,13 @@ adb('logcat', '-c')
 adb('shell', 'am', 'start', '-n', f'{PKG}/.MainActivity')
 
 find('Build my plan', 120); time.sleep(4); shot('1-welcome')
-tap('Look around first'); find('Start'); time.sleep(4); shot('2-today')
-tap('Start mine'); tap('Build my plan')
-tap('Build muscle.*'); tap('Next'); tap('A while.*'); tap('Next'); tap('Next'); tap('Next'); tap('Next')
-tap('Build my plan'); find('Coming up.*'); shot('3-plan')
+tap('Look around first', 'Start mine'); time.sleep(4); shot('2-today')
+tap('Start mine', 'Build my plan')
+tap('Build my plan', 'What do you want most.*')
+tap('Build muscle.*', 'Next'); tap('Next', 'How long have you been.*')
+tap('A while.*', 'Next'); tap('Next', 'What can you train with.*')
+tap('Next', 'Which days.*'); tap('Next', 'Anything to bring up.*'); tap('Next', 'A few numbers.*')
+tap('Build my plan', 'Coming up.*'); shot('3-plan')
 
 # Saved data has to survive a restart
 adb('shell', 'am', 'force-stop', PKG)
@@ -66,8 +74,9 @@ adb('shell', 'am', 'start', '-n', f'{PKG}/.MainActivity')
 find('Start', 90)
 
 # Body check: camera permission, live picture and the on-device detector
-tap('Progress'); tap('Take my first photos'); tap('Open the camera')
-tap('While using the app|WHILE USING THE APP|Allow|ALLOW')
+tap('Progress', 'Take my first photos'); tap('Take my first photos', 'Open the camera')
+tap('Open the camera', '(?i)while using the app')
+tap('(?i)while using the app', 'Getting ready|Step into the frame|Step back.*|Come closer|Stand in the middle|Face the phone|Hold still|Arms.*|Level.*', 60)
 find('Step into the frame|Step back.*|Come closer|Stand in the middle|Face the phone|Hold still|Arms.*|Level.*', 90)
 time.sleep(2); shot('4-body-check')
 
@@ -75,3 +84,8 @@ crashes = [l for l in adb('logcat', '-d').splitlines() if 'FATAL EXCEPTION' in l
 if crashes:
     sys.exit('\n'.join(crashes))
 print('The app works on this device')
+# TEMPORARY: pictures in the log
+import base64, glob
+for f in sorted(glob.glob(OUT + '/*.png')):
+    subprocess.run(['convert', f, '-resize', '270x', '-quality', '50', '/tmp/s.jpg'])
+    print('PIC', f, base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode(), flush=True)

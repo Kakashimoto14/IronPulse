@@ -26,8 +26,8 @@ input[type=number] { -moz-appearance: textfield; }
 #app { position: relative; height: 100%; display: flex; flex-direction: column; }
 #view { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--top) 0 32px; scrollbar-width: none; }
 #view::-webkit-scrollbar, .scroll::-webkit-scrollbar, .hs::-webkit-scrollbar { display: none; }
-#sample-bar { display: flex; justify-content: space-between; align-items: center; padding: calc(8px + var(--top)) var(--pad) 8px; background: var(--ink); color: #000; font-size: 14px; }
-#sample-bar button { font-weight: 700; padding: 6px 0; }
+#sample-bar { display: flex; justify-content: space-between; align-items: center; padding: var(--top) var(--pad) 0; background: var(--ink); color: #000; font-size: 14px; }
+#sample-bar button { font-weight: 700; min-height: 48px; padding: 0 0 0 24px; }
 
 /* type */
 h1, .wide { font-stretch: 125%; font-weight: 800; letter-spacing: -.025em; line-height: 1; }
