@@ -7,35 +7,23 @@
 
   var DEFAULT_STATE = {
     onboarded: false,
-    profile: {
-      name: 'Athlete',
-      sex: 'male',
-      age: 20,
-      heightCm: 173,
-      weightKg: 60,
-      unit: 'kg',
-      discipline: 'strength',
-      splitStyle: 'auto',
-      priorityMuscle: 'none',
-      experience: 'intermediate',
-      equipment: 'hybrid',
-      daysPerWeek: 4,
-      sessionMinutes: 60,
-      recoveryMode: 'standard',
-      jointSafeguards: []
-    },
+    profile: { name: '', sex: 'male', age: 20, heightCm: 170, weightKg: 65, unit: 'kg', experience: 'beginner', sessionMinutes: 60, daysPerWeek: 3, recoveryMode: 'standard', jointSafeguards: [] },
     program: null,
-    selectedDayIndex: 0,
-    dailyMode: 'standard',
+    selectedDayIndex: 0,   // next session in the plan's queue
+    calendar: {},          // one-off training days: { 'yyyy-mm-dd': true | false }
     sessions: [],
-    bodyLogs: [],
-    measurements: [], // { date, chestCm, armsCm, forearmsCm, waistCm, thighsCm }
     activeWorkout: null,
-    hydration: { date: '', waterCups: 0, creatineTaken: false },
     prs: {},
     favorites: [],
-    updateRepo: 'Kakashimoto14/IronPulse',
-    tempoBeepOn: false
+    bodyLogs: [],          // { date, weightKg }
+    measurements: [],      // { date, chestCm, armsCm, forearmsCm, waistCm, thighsCm }
+    checks: [],            // body checks: { id, at, weightKg, shots: { front: { photo, w, h, box, m } } }. The pictures live in Photos below
+    food: {},              // { 'yyyy-mm-dd': [ { id, name, grams, kcal, p, f, c, fi, meal } ] }
+    myFoods: [],
+    foodPrefs: { lifestyle: 'sitting', aim: null },
+    hydration: { date: '', waterCups: 0 },
+    sounds: true,
+    updateRepo: 'Kakashimoto14/IronPulse'
   };
 
   function deepClone(obj) {
@@ -62,25 +50,42 @@
     } catch (ignored) {}
   }
 
+  // Fill anything a partial or older save is missing, so a restored backup can never break a screen
+  function normalizeState(parsed) {
+    var base = deepClone(DEFAULT_STATE);
+    var next = Object.assign(base, parsed, {
+      profile: Object.assign(deepClone(DEFAULT_STATE.profile), parsed.profile || {})
+    });
+    ['sessions', 'bodyLogs', 'measurements', 'favorites', 'checks', 'myFoods'].forEach(function (key) {
+      if (!Array.isArray(next[key])) next[key] = [];
+    });
+    ['calendar', 'food', 'foodPrefs'].forEach(function (key) {
+      if (!next[key] || typeof next[key] !== 'object' || Array.isArray(next[key])) next[key] = deepClone(DEFAULT_STATE[key]);
+    });
+    if (!next.prs || typeof next.prs !== 'object') next.prs = {};
+    if (!next.program || !Array.isArray(next.program.days) || next.program.days.length === 0) next.program = null;
+    delete next.isSample; delete next.scanKey;
+    return next;
+  }
+
   function loadState() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return deepClone(DEFAULT_STATE);
-      var parsed = JSON.parse(raw);
-      return Object.assign(deepClone(DEFAULT_STATE), parsed, {
-        profile: Object.assign(deepClone(DEFAULT_STATE.profile), parsed.profile || {})
-      });
+      return normalizeState(JSON.parse(raw));
     } catch (e) {
       return deepClone(DEFAULT_STATE);
     }
   }
 
   function saveState(state) {
+    if (state.isSample) return; // the sample athlete lives in memory only
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       mirrorToIndexedDB(state);
+      return true;
     } catch (e) {
-      // Storage quota safeguard
+      return false; // storage is full; the caller tells the person
     }
   }
 
@@ -149,21 +154,46 @@
         } catch (ignored) {}
       }
     },
-    exportBackup: function (state) {
-      var json = JSON.stringify(state, null, 2);
-      if (root.IronPulseBridge && root.IronPulseBridge.shareBackup) {
-        root.IronPulseBridge.shareBackup(json);
-      } else if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(json);
-      }
+    exportBackup: function (state, name) {
+      // Body photos never leave the phone, so a backup carries only their measurements
+      var json = JSON.stringify(Object.assign({}, state, { activeWorkout: null }));
+      if (root.IronPulseBridge && root.IronPulseBridge.saveBackup) root.IronPulseBridge.saveBackup(json, name);
       return json;
     }
   };
 
+  /* Body photos. On Android they are files in the app's private no-backup folder, so they are never
+     copied to a cloud backup. In a browser they sit in their own database on that device. */
+  function photoDb(mode, run) {
+    return new Promise(function (ok, no) {
+      var r = root.indexedDB.open('IronPulsePhotos', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('p'); };
+      r.onerror = function () { no(r.error); };
+      r.onsuccess = function () { var t = r.result.transaction('p', mode), q = run(t.objectStore('p')); t.oncomplete = function () { r.result.close(); ok(q && q.result); }; t.onerror = t.onabort = function () { r.result.close(); no(t.error); }; };
+    });
+  }
+  var B = root.IronPulseBridge, native = !!(B && B.savePhoto);
+  var Photos = {
+    save: function (id, dataUrl) {
+      if (native) return B.savePhoto(id, dataUrl.split(',')[1]) ? Promise.resolve() : Promise.reject(new Error('full'));
+      return photoDb('readwrite', function (s) { return s.put(dataUrl, id); });
+    },
+    get: function (id) {
+      if (id.indexOf('sample:') === 0) return Promise.resolve('img/check-' + id.slice(7) + '.webp');
+      if (native) { var b = B.loadPhoto(id); return Promise.resolve(b ? 'data:image/jpeg;base64,' + b : ''); }
+      return photoDb('readonly', function (s) { return s.get(id); }).catch(function () { return ''; });
+    },
+    remove: function (id) { if (native) { B.deletePhoto(id); return Promise.resolve(); } return photoDb('readwrite', function (s) { return s.delete(id); }).catch(function () {}); }
+  };
+
   root.IronPulseDB = {
+    Photos: Photos,
+    DEFAULT_STATE: DEFAULT_STATE,
+    normalizeState: normalizeState,
     loadState: loadState,
     saveState: saveState,
     getExerciseHistory: getExerciseHistory,
     Native: Native
   };
+  if (typeof module !== 'undefined' && module.exports) module.exports = root.IronPulseDB;
 })(typeof window !== 'undefined' ? window : globalThis);

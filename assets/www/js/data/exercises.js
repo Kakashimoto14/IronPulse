@@ -1,1272 +1,308 @@
 (function (root) {
   'use strict';
 
-  const MUSCLES = {
-    upper_chest: { id: 'upper_chest', name: 'Upper Chest', side: 'front', group: 'Chest' },
-    mid_chest: { id: 'mid_chest', name: 'Mid Chest', side: 'front', group: 'Chest' },
-    front_delts: { id: 'front_delts', name: 'Front Delts', side: 'front', group: 'Shoulders' },
-    side_delts: { id: 'side_delts', name: 'Side Delts', side: 'front', group: 'Shoulders' },
-    rear_delts: { id: 'rear_delts', name: 'Rear Delts', side: 'back', group: 'Shoulders' },
-    traps: { id: 'traps', name: 'Traps & Neck', side: 'back', group: 'Back' },
-    lats: { id: 'lats', name: 'Lats', side: 'back', group: 'Back' },
-    rhomboids: { id: 'rhomboids', name: 'Mid Back', side: 'back', group: 'Back' },
-    lower_back: { id: 'lower_back', name: 'Lower Back', side: 'back', group: 'Back' },
-    biceps: { id: 'biceps', name: 'Biceps', side: 'front', group: 'Arms' },
-    triceps: { id: 'triceps', name: 'Triceps', side: 'back', group: 'Arms' },
-    brachioradialis: { id: 'brachioradialis', name: 'Brachioradialis', side: 'front', group: 'Forearms' },
-    wrist_flexors: { id: 'wrist_flexors', name: 'Wrist Flexors / Cup', side: 'front', group: 'Forearms' },
-    pronators: { id: 'pronators', name: 'Pronator Teres', side: 'front', group: 'Forearms' },
-    abs: { id: 'abs', name: 'Rectus Abdominis', side: 'front', group: 'Core' },
-    obliques: { id: 'obliques', name: 'Obliques & Rotation', side: 'front', group: 'Core' },
-    glutes: { id: 'glutes', name: 'Glutes', side: 'back', group: 'Legs' },
-    quads: { id: 'quads', name: 'Quads', side: 'front', group: 'Legs' },
-    hamstrings: { id: 'hamstrings', name: 'Hamstrings', side: 'back', group: 'Legs' },
-    calves: { id: 'calves', name: 'Calves', side: 'back', group: 'Legs' }
+  var MUSCLES = {
+    upper_chest: ['Upper chest', 'Chest'], mid_chest: ['Chest', 'Chest'],
+    front_delts: ['Front shoulders', 'Shoulders'], side_delts: ['Side shoulders', 'Shoulders'], rear_delts: ['Rear shoulders', 'Shoulders'],
+    traps: ['Traps', 'Back'], lats: ['Lats', 'Back'], rhomboids: ['Upper back', 'Back'], lower_back: ['Lower back', 'Back'],
+    biceps: ['Biceps', 'Arms'], triceps: ['Triceps', 'Arms'],
+    brachioradialis: ['Outer forearm', 'Forearms'], wrist_flexors: ['Inner forearm', 'Forearms'], pronators: ['Pronators', 'Forearms'],
+    abs: ['Abs', 'Core'], obliques: ['Obliques', 'Core'],
+    glutes: ['Glutes', 'Legs'], quads: ['Quads', 'Legs'], hamstrings: ['Hamstrings', 'Legs'], calves: ['Calves', 'Legs']
+  };
+  Object.keys(MUSCLES).forEach(function (k) { MUSCLES[k] = { id: k, name: MUSCLES[k][0], group: MUSCLES[k][1] }; });
+
+  // Things a person may or may not have. Every exercise lists what it needs.
+  var GEAR = {
+    barbell: 'Barbell and rack', dumbbell: 'Dumbbells', bench: 'Bench', cable: 'Cable machine', machine: 'Gym machines',
+    bar: 'Pull-up bar', dips: 'Dip bars', kettlebell: 'Kettlebell', ball: 'Medicine ball', box: 'Box or step', wheel: 'Ab wheel', table: 'Arm wrestling table or strap'
+  };
+  var GEAR_PRESETS = {
+    gym: { name: 'Full gym', items: ['barbell', 'dumbbell', 'bench', 'cable', 'machine', 'bar', 'dips', 'kettlebell', 'ball', 'box', 'wheel'] },
+    dumbbell: { name: 'Dumbbells at home', items: ['dumbbell', 'bench'] },
+    calisthenics: { name: 'Bars and bodyweight', items: ['bar', 'dips', 'box'] },
+    none: { name: 'No equipment', items: [] }
   };
 
-  const DISCIPLINES = {
-    strength: {
-      id: 'strength',
-      name: 'Strength Training',
-      short: 'STRENGTH',
-      tagline: 'Maximal force output, CNS neural drive & heavy compound progression.',
-      repRange: [3, 6],
-      isoRepRange: [6, 10],
-      restCompound: 210,
-      restIso: 120,
-      tempo: '2-1-X-0',
-      rirTarget: '1-2 RIR',
-      scienceNote: 'NSCA 80-90% 1RM intensity continuum prioritizing motor-unit recruitment and 3-4 min phosphocreatine recovery.'
-    },
-    mass: {
-      id: 'mass',
-      name: 'Mass Gain',
-      short: 'MASS GAIN',
-      tagline: 'High mechanical tension & optimal 12-20 weekly sets for hypertrophy.',
-      repRange: [6, 10],
-      isoRepRange: [10, 15],
-      restCompound: 150,
-      restIso: 90,
-      tempo: '3-1-1-0',
-      rirTarget: '0-2 RIR',
-      scienceNote: 'Schoenfeld hypertrophy dose-response: stretched-position ROM + double progression across 12-20 weekly hard sets.'
-    },
-    aesthetics: {
-      id: 'aesthetics',
-      name: 'Aesthetics / V-Taper',
-      short: 'AESTHETICS',
-      tagline: 'Broad shoulders, upper-pec shelf, wide lats, sculpted arms & tight waist.',
-      repRange: [8, 12],
-      isoRepRange: [12, 16],
-      restCompound: 120,
-      restIso: 75,
-      tempo: '3-1-1-1',
-      rirTarget: '1 RIR',
-      scienceNote: 'Proportional volume bias emphasizing lateral deltoids, clavicular chest, lats, and controlled tempo without blocky waist load.'
-    },
-    armwrestling: {
-      id: 'armwrestling',
-      name: 'Arm Wrestling',
-      short: 'ARM WRESTLING',
-      tagline: 'Table-specific Cupping, Pronation, Rising, Back Pressure & Side Pressure.',
-      repRange: [5, 8],
-      isoRepRange: [10, 15],
-      restCompound: 165,
-      restIso: 90,
-      tempo: '2-2-X-1',
-      rirTarget: '1-2 RIR',
-      scienceNote: 'Vector-specific forearm, brachioradialis, subscapularis & connective-tissue loading with blood-flow tendon recovery sets.'
-    },
-    calisthenics: {
-      id: 'calisthenics',
-      name: 'Calisthenics',
-      short: 'CALISTHENICS',
-      tagline: 'Relative bodyweight strength, leverage ladders & iron core control.',
-      repRange: [6, 12],
-      isoRepRange: [10, 18],
-      restCompound: 150,
-      restIso: 90,
-      tempo: '3-1-1-1',
-      rirTarget: '1-2 RIR',
-      scienceNote: 'Leverage-based overload progressing from bilateral foundations to unilateral and weighted street-lifting skills.'
-    },
-    athletic: {
-      id: 'athletic',
-      name: 'Athletic Power',
-      short: 'ATHLETIC',
-      tagline: 'Explosive Rate of Force Development, sprint drive & unilateral stability.',
-      repRange: [4, 6],
-      isoRepRange: [8, 12],
-      restCompound: 180,
-      restIso: 90,
-      tempo: '2-0-X-0',
-      rirTarget: '2 RIR',
-      scienceNote: 'Ballistic concentric intent paired with unilateral lower-body stability to maximize power-to-weight ratio.'
-    },
-    combat: {
-      id: 'combat',
-      name: 'Combat / Boxing',
-      short: 'COMBAT',
-      tagline: 'Rotational punch snap, high-guard shoulder endurance, neck & core armor.',
-      repRange: [6, 10],
-      isoRepRange: [12, 20],
-      restCompound: 90,
-      restIso: 60,
-      tempo: '1-0-X-0',
-      rirTarget: '1-2 RIR',
-      scienceNote: 'Kinetic-chain hip-to-fist rotational force transfer, anaerobic round intervals, and cervical/core shock absorption.'
-    },
-    powerbuilding: {
-      id: 'powerbuilding',
-      name: 'Powerbuilding',
-      short: 'POWERBUILDING',
-      tagline: 'Heavy barbell strength openers followed by targeted hypertrophy work.',
-      repRange: [4, 6],
-      isoRepRange: [8, 12],
-      restCompound: 180,
-      restIso: 90,
-      tempo: '2-1-1-0',
-      rirTarget: '1-2 RIR',
-      scienceNote: 'Conjugate-inspired blend: top heavy compound sets for neural strength + moderate-rep hypertrophy volume.'
-    }
+  /* load: how the weight is counted.
+     bar  = total on the bar     pair = one dumbbell     single = one weight held in both hands or one side
+     stack = machine or cable    body = bodyweight, plus anything added     time = seconds held */
+  var LOADS = {
+    bar: { step: 2.5, min: 20, note: 'Total weight, bar included' }, pair: { step: 1, min: 1, note: 'Weight of one dumbbell' },
+    single: { step: 1, min: 1, note: 'Weight you hold' }, stack: { step: 2.5, min: 2.5, note: 'Weight on the stack' },
+    body: { step: 1.25, min: 0, note: 'Added weight, 0 if none' }, time: { step: 5, min: 0, note: 'Seconds held' }
   };
 
-  const EXERCISES = [
-    // === CHEST / HORIZONTAL PUSH ===
-    {
-      id: 'barbell_bench',
-      name: 'Barbell Bench Press',
-      category: 'compound',
-      equipment: 'gym',
-      equipProp: 'barbell',
-      kinematics: 'bench_press',
-      viewMode: 'side',
-      primary: ['mid_chest', 'upper_chest'],
-      secondary: ['front_delts', 'triceps'],
-      stabilizers: ['lats', 'abs'],
-      tempo: '3-1-1-0',
-      rest: 180,
-      bodyweight: false,
-      jointStress: ['shoulders'],
-      swapIds: ['db_incline_press', 'pushup_standard', 'weighted_dip'],
-      breathing: 'Big diaphragmatic inhale at lockout, hold brace to chest touch, drive bar up and exhale past midpoint.',
-      cues: [
-        'Pin shoulder blades down and back into the bench to build a stable thoracic arch.',
-        'Lower the bar under control to lower sternum with elbows tucked ~45 degrees.',
-        'Drive feet into the floor and press slightly back toward your eye-line at lockout.'
-      ],
-      mistakes: [
-        { bad: 'Flaring elbows 90 degrees straight out', fix: 'Tuck elbows 45 degrees to load pec fibers and shield anterior shoulder capsule.' },
-        { bad: 'Bouncing bar off the ribcage', fix: 'Pause 0.5-1s softly on the chest to kill momentum and build true starting strength.' }
-      ],
-      ladder: { easier: 'Push-Up', current: 'Barbell Bench Press', harder: 'Paused Competition Bench' }
-    },
-    {
-      id: 'db_incline_press',
-      name: 'Incline Dumbbell Press',
-      category: 'compound',
-      equipment: 'dumbbell',
-      equipProp: 'dumbbells',
-      kinematics: 'incline_press',
-      viewMode: 'side',
-      primary: ['upper_chest'],
-      secondary: ['front_delts', 'triceps'],
-      stabilizers: ['abs', 'mid_chest'],
-      tempo: '3-1-1-0',
-      rest: 150,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['barbell_bench', 'pushup_decline', 'cable_fly'],
-      breathing: 'Inhale deeply as dumbbells descend into a deep clavicular stretch; exhale smoothly through lockout.',
-      cues: [
-        'Set bench to a 30-degree incline (steeper shifts load too heavily onto front delts).',
-        'Angle dumbbells 30 degrees inward so wrists stack directly over elbows.',
-        'Stretch fully at the bottom before arcing dumbbells up without clanging them together.'
-      ],
-      mistakes: [
-        { bad: 'Bench angle too steep (45-60 deg)', fix: 'Drop to 30 degrees to maximize clavicular upper-pec fiber alignment.' },
-        { bad: 'Half-repping top half only', fix: 'Touch upper chest level with the handles for stretched-position hypertrophy.' }
-      ],
-      ladder: { easier: 'Incline Push-Up', current: 'Incline DB Press', harder: 'Paused 30-Deg Incline DB Press' }
-    },
-    {
-      id: 'pushup_standard',
-      name: 'Strict Chest Push-Up',
-      category: 'compound',
-      equipment: 'bodyweight',
-      equipProp: 'none',
-      kinematics: 'pushup',
-      viewMode: 'side',
-      primary: ['mid_chest', 'upper_chest'],
-      secondary: ['triceps', 'front_delts'],
-      stabilizers: ['abs', 'glutes'],
-      tempo: '3-1-1-0',
-      rest: 105,
-      bodyweight: true,
-      jointStress: [],
-      swapIds: ['pushup_decline', 'pushup_diamond', 'barbell_bench'],
-      breathing: 'Inhale on the 3-second descent; brace abs tight and exhale forcefully pressing the floor away.',
-      cues: [
-        'Screw hands into the floor slightly wider than shoulders; squeeze glutes and brace ribs down.',
-        'Lower as one rigid plank until chest grazes the floor with elbows at 45 degrees.',
-        'Protract shoulder blades slightly at the top for full serratus and pec contraction.'
-      ],
-      mistakes: [
-        { bad: 'Hips sagging toward the floor', fix: 'Tuck pelvis slightly (posterior tilt) and flex quads + glutes throughout.' },
-        { bad: 'Head craning down to touch early', fix: 'Keep gaze 20 cm ahead of fingertips so chest—not nose—leads to the floor.' }
-      ],
-      ladder: { easier: 'Incline Push-Up', current: 'Strict Push-Up', harder: 'Decline or Archer Push-Up' }
-    },
-    {
-      id: 'pushup_decline',
-      name: 'Decline Upper-Chest Push-Up',
-      category: 'compound',
-      equipment: 'bodyweight',
-      equipProp: 'box',
-      kinematics: 'pushup_decline',
-      viewMode: 'side',
-      primary: ['upper_chest', 'front_delts'],
-      secondary: ['triceps', 'mid_chest'],
-      stabilizers: ['abs'],
-      tempo: '3-1-1-0',
-      rest: 120,
-      bodyweight: true,
-      jointStress: [],
-      swapIds: ['db_incline_press', 'pushup_standard', 'pushup_diamond'],
-      breathing: 'Inhale slowly lowering upper chest toward hands; exhale driving smoothly to lockout.',
-      cues: [
-        'Elevate feet 35-50 cm on a sturdy bed, bench, or box to angle force through clavicular pecs.',
-        'Maintain a straight torso line without piking your hips upward.',
-        'Lower until forehead/upper chest is 2 cm above floor, pause 1s, then press.'
-      ],
-      mistakes: [
-        { bad: 'Dropping lower back under gravity', fix: 'Lock ribcage to pelvis before every rep.' }
-      ],
-      ladder: { easier: 'Strict Push-Up', current: 'Decline Push-Up', harder: 'Weighted Decline / Pike Push-Up' }
-    },
-    {
-      id: 'pushup_diamond',
-      name: 'Diamond Triceps Push-Up',
-      category: 'isolation',
-      equipment: 'bodyweight',
-      equipProp: 'none',
-      kinematics: 'pushup',
-      viewMode: 'side',
-      primary: ['triceps', 'mid_chest'],
-      secondary: ['front_delts'],
-      stabilizers: ['abs'],
-      tempo: '2-1-1-1',
-      rest: 90,
-      bodyweight: true,
-      jointStress: ['elbows'],
-      swapIds: ['triceps_pushdown', 'weighted_dip', 'pushup_standard'],
-      breathing: 'Inhale descending sternum over thumbs; exhale locking out triceps hard.',
-      cues: [
-        'Place hands close beneath mid-chest forming a narrow triangle with thumbs and index fingers.',
-        'Keep elbows tracking close to ribs rather than flaring wide.',
-        'Squeeze triceps deliberately for 1 full second at top lockout.'
-      ],
-      mistakes: [
-        { bad: 'Hands placed too high near face', fix: 'Shift hands down under lower chest to eliminate wrist and elbow impingement.' }
-      ],
-      ladder: { easier: 'Close-Grip Push-Up', current: 'Diamond Push-Up', harder: 'Weighted / Pseudo-Planche Push-Up' }
-    },
-    {
-      id: 'weighted_dip',
-      name: 'Chest & Triceps Parallel Dip',
-      category: 'compound',
-      equipment: 'calisthenics',
-      equipProp: 'dip_bars',
-      kinematics: 'dip',
-      viewMode: 'side',
-      primary: ['mid_chest', 'triceps'],
-      secondary: ['front_delts'],
-      stabilizers: ['abs', 'lats'],
-      tempo: '3-1-1-0',
-      rest: 150,
-      bodyweight: true,
-      jointStress: ['shoulders'],
-      swapIds: ['barbell_bench', 'pushup_diamond', 'cable_fly'],
-      breathing: 'Inhale controlled on descent to 90-degree elbow bend; exhale driving powerfully to lockout.',
-      cues: [
-        'Depress shoulders away from ears and lean torso 15-20 degrees forward for chest focus.',
-        'Descend until biceps touch forearms or upper arms break parallel.',
-        'Drive straight up without shrugging shoulders at the top.'
-      ],
-      mistakes: [
-        { bad: 'Dropping uncontrollably into bottom stretch', fix: 'Use a strict 3-second lowering tempo to protect sternoclavicular and anterior shoulder joints.' }
-      ],
-      ladder: { easier: 'Bench Dip', current: 'Parallel Bar Dip', harder: 'Weighted Belt Dip' }
-    },
-    {
-      id: 'cable_fly',
-      name: 'Seated / Standing Cable Chest Fly',
-      category: 'isolation',
-      equipment: 'gym',
-      equipProp: 'cable',
-      kinematics: 'cable_fly',
-      viewMode: 'front',
-      primary: ['mid_chest', 'upper_chest'],
-      secondary: ['front_delts'],
-      stabilizers: ['abs', 'biceps'],
-      tempo: '3-1-1-1',
-      rest: 75,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['db_incline_press', 'pushup_standard'],
-      breathing: 'Inhale expanding ribcage in the stretched position; exhale sweeping elbows together.',
-      cues: [
-        'Keep a soft 15-degree bend in elbows locked throughout the entire arc.',
-        'Think about bringing your biceps together across your chest—not pushing hands forward.',
-        'Hold peak contraction for 1 full second before resisting the stretch.'
-      ],
-      mistakes: [
-        { bad: 'Turning fly into a press with heavy weight', fix: 'Drop load 20% and preserve constant elbow angle to isolate horizontal adduction.' }
-      ],
-      ladder: { easier: 'Band Chest Fly', current: 'Cable Chest Fly', harder: 'Paused Single-Arm Cable Fly' }
-    },
-
-    // === SHOULDERS / VERTICAL PUSH ===
-    {
-      id: 'barbell_ohp',
-      name: 'Standing Barbell Overhead Press',
-      category: 'compound',
-      equipment: 'gym',
-      equipProp: 'barbell',
-      kinematics: 'ohp',
-      viewMode: 'front',
-      primary: ['front_delts', 'side_delts'],
-      secondary: ['triceps', 'upper_chest', 'traps'],
-      stabilizers: ['abs', 'glutes', 'lower_back'],
-      tempo: '2-1-X-0',
-      rest: 180,
-      bodyweight: false,
-      jointStress: ['shoulders', 'lower_back'],
-      swapIds: ['db_shoulder_press', 'pike_pushup', 'lateral_raise'],
-      breathing: 'Inhale and brace core + glutes hard at collarbone; drive bar past forehead and exhale at lockout.',
-      cues: [
-        'Grip just outside shoulder width with forearms vertical and wrists stacked straight.',
-        'Squeeze glutes and quads to prevent lower-back hyperextension.',
-        'Press straight up, moving head slightly back then poking it through the window at lockout.'
-      ],
-      mistakes: [
-        { bad: 'Leaning far backward into an incline press', fix: 'Brace abs down and squeeze glutes; reduce load if ribcage flares.' }
-      ],
-      ladder: { easier: 'Seated DB Press', current: 'Standing Barbell OHP', harder: 'Strict Z-Press / Push Press' }
-    },
-    {
-      id: 'db_shoulder_press',
-      name: 'Seated Dumbbell Shoulder Press',
-      category: 'compound',
-      equipment: 'dumbbell',
-      equipProp: 'dumbbells',
-      kinematics: 'ohp',
-      viewMode: 'front',
-      primary: ['front_delts', 'side_delts'],
-      secondary: ['triceps', 'traps'],
-      stabilizers: ['abs'],
-      tempo: '3-0-1-0',
-      rest: 135,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['barbell_ohp', 'pike_pushup', 'lateral_raise'],
-      breathing: 'Inhale descending to ear level; exhale pressing smoothly overhead.',
-      cues: [
-        'Set bench one notch below vertical (80 deg) and press elbows in the scapular plane (30 deg forward).',
-        'Control descent until dumbbells reach ear height.',
-        'Press up along a smooth arc without banging weights overhead.'
-      ],
-      mistakes: [
-        { bad: 'Elbows flared flat behind ears', fix: 'Bring elbows 30 degrees forward into the natural scapular plane.' }
-      ],
-      ladder: { easier: 'Half-Kneeling DB Press', current: 'Seated DB Shoulder Press', harder: 'Arnold Press / Standing OHP' }
-    },
-    {
-      id: 'pike_pushup',
-      name: 'Pike Shoulder Push-Up',
-      category: 'compound',
-      equipment: 'bodyweight',
-      equipProp: 'none',
-      kinematics: 'pike_pushup',
-      viewMode: 'side',
-      primary: ['front_delts', 'side_delts'],
-      secondary: ['triceps', 'upper_chest'],
-      stabilizers: ['abs', 'traps'],
-      tempo: '3-1-1-0',
-      rest: 120,
-      bodyweight: true,
-      jointStress: ['shoulders'],
-      swapIds: ['db_shoulder_press', 'barbell_ohp', 'lateral_raise'],
-      breathing: 'Inhale lowering head forward of hands; exhale pressing back into inverted V.',
-      cues: [
-        'Hinge hips high into an inverted V with hands shoulder-width apart.',
-        'Shift crown of head forward in front of hands forming a tripod—not straight down between hands.',
-        'Push back up strongly through full shoulder elevation.'
-      ],
-      mistakes: [
-        { bad: 'Lowering head directly between hands', fix: 'Track head forward of fingertips to mimic a true vertical pressing bar path.' }
-      ],
-      ladder: { easier: 'Bent-Knee Pike Push-Up', current: 'Pike Push-Up', harder: 'Elevated Pike -> Wall Handstand Push-Up' }
-    },
-    {
-      id: 'lateral_raise',
-      name: 'Dumbbell Lateral Raise',
-      category: 'isolation',
-      equipment: 'dumbbell',
-      equipProp: 'dumbbells',
-      kinematics: 'lateral_raise',
-      viewMode: 'front',
-      primary: ['side_delts'],
-      secondary: ['traps', 'front_delts'],
-      stabilizers: ['abs', 'brachioradialis'],
-      tempo: '2-0-1-1',
-      rest: 75,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['face_pull', 'db_shoulder_press'],
-      breathing: 'Exhale sweeping dumbbells outward to shoulder height; inhale controlling 2-second lowering.',
-      cues: [
-        'Lean torso 10 degrees forward and sweep arms out 20-30 degrees ahead of your midline.',
-        'Lead with elbows and push dumbbells outward toward the walls—not straight up.',
-        'Stop at shoulder level to keep tension on the medial deltoid rather than upper traps.'
-      ],
-      mistakes: [
-        { bad: 'Shrugging traps and swinging lower back', fix: 'Drop weight, keep shoulders depressed, and hold 1s at shoulder height.' }
-      ],
-      ladder: { easier: 'Seated Lateral Raise', current: 'Standing Lateral Raise', harder: 'Behind-Back Cable Lateral Raise' }
-    },
-    {
-      id: 'face_pull',
-      name: 'Rope Face Pull & External Rotation',
-      category: 'isolation',
-      equipment: 'gym',
-      equipProp: 'cable',
-      kinematics: 'face_pull',
-      viewMode: 'side',
-      primary: ['rear_delts', 'rhomboids'],
-      secondary: ['traps', 'side_delts'],
-      stabilizers: ['abs', 'lower_back'],
-      tempo: '2-1-1-1',
-      rest: 75,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['lateral_raise', 'inverted_row'],
-      breathing: 'Exhale pulling rope toward forehead and rotating thumbs back; inhale stretching forward.',
-      cues: [
-        'Set cable at eye height and grab rope with thumbs pointing toward your face.',
-        'Pull handles apart toward your ears while externally rotating hands behind elbows (double-bicep pose).',
-        'Hold peak squeeze 1 second to fortify rotator cuff and rear delts.'
-      ],
-      mistakes: [
-        { bad: 'Pulling elbows ahead of wrists (internal rotation)', fix: 'Ensure wrists finish behind elbows at peak contraction.' }
-      ],
-      ladder: { easier: 'Band Pull-Apart', current: 'Cable Face Pull', harder: 'Half-Kneeling Paused Face Pull' }
-    },
-
-    // === BACK / PULL ===
-    {
-      id: 'pullup',
-      name: 'Strict Overhand Pull-Up',
-      category: 'compound',
-      equipment: 'calisthenics',
-      equipProp: 'pullup_bar',
-      kinematics: 'pullup',
-      viewMode: 'front',
-      primary: ['lats', 'rhomboids'],
-      secondary: ['biceps', 'brachioradialis', 'rear_delts'],
-      stabilizers: ['abs', 'wrist_flexors'],
-      tempo: '3-1-1-0',
-      rest: 150,
-      bodyweight: true,
-      jointStress: ['elbows'],
-      swapIds: ['chinup', 'lat_pulldown', 'inverted_row'],
-      breathing: 'Inhale in active dead-hang; exhale driving elbows toward hips until chin clears bar.',
-      cues: [
-        'Start from a full active hang (shoulders pulled down from ears, ribs tucked).',
-        'Drive elbows down and slightly inward toward your pockets—not straight back.',
-        'Clear collarbone/chin over bar cleanly, then lower over a full 3-second stretch.'
-      ],
-      mistakes: [
-        { bad: 'Kipping knees and stopping halfway down', fix: 'Keep legs straight in a hollow-body line and lower all the way to full elbow extension.' }
-      ],
-      ladder: { easier: 'Inverted Row / Band Pull-Up', current: 'Strict Pull-Up', harder: 'Chest-to-Bar -> Weighted Pull-Up' }
-    },
-    {
-      id: 'chinup',
-      name: 'Supinated Chin-Up (Bicep & Back-Pressure)',
-      category: 'compound',
-      equipment: 'calisthenics',
-      equipProp: 'pullup_bar',
-      kinematics: 'pullup',
-      viewMode: 'front',
-      primary: ['lats', 'biceps'],
-      secondary: ['brachioradialis', 'wrist_flexors', 'rhomboids'],
-      stabilizers: ['abs'],
-      tempo: '3-1-1-1',
-      rest: 150,
-      bodyweight: true,
-      jointStress: ['elbows'],
-      swapIds: ['pullup', 'lat_pulldown', 'hammer_curl'],
-      breathing: 'Inhale at bottom stretch; exhale pulling chest to bar while squeezing biceps and lats.',
-      cues: [
-        'Grip shoulder-width with palms facing you and thumbs wrapped tightly.',
-        'Pull chest toward the bar while keeping torso steady and core braced.',
-        'Pause 1 second at top (especially valuable for Arm Wrestling static lock strength).'
-      ],
-      mistakes: [
-        { bad: 'Rounding shoulders forward at top', fix: 'Pull sternum proud to the bar and squeeze shoulder blades down.' }
-      ],
-      ladder: { easier: 'Eccentric Negative Chin-Up', current: 'Strict Chin-Up', harder: 'Weighted Chin-Up / 90-Deg Static Hold' }
-    },
-    {
-      id: 'lat_pulldown',
-      name: 'Wide / Neutral Lat Pulldown',
-      category: 'compound',
-      equipment: 'gym',
-      equipProp: 'cable',
-      kinematics: 'pulldown',
-      viewMode: 'front',
-      primary: ['lats'],
-      secondary: ['rhomboids', 'biceps', 'rear_delts'],
-      stabilizers: ['abs', 'brachioradialis'],
-      tempo: '3-1-1-0',
-      rest: 120,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['pullup', 'barbell_row', 'db_row'],
-      breathing: 'Inhale reaching tall into a full lat stretch; exhale driving elbows down to upper chest.',
-      cues: [
-        'Lock thighs snugly under the pad and lean back just 10-15 degrees.',
-        'Initiate each rep by depressing shoulder blades, then pull elbows straight down toward hips.',
-        'Control the stack back up until arms reach full overhead stretch.'
-      ],
-      mistakes: [
-        { bad: 'Swinging torso flat backward like a row', fix: 'Keep torso angle fixed and let the lats initiate the pull.' }
-      ],
-      ladder: { easier: 'Single-Arm Pulldown', current: 'Lat Pulldown', harder: 'Strict Pull-Up' }
-    },
-    {
-      id: 'barbell_row',
-      name: 'Bent-Over Barbell Row',
-      category: 'compound',
-      equipment: 'gym',
-      equipProp: 'barbell',
-      kinematics: 'row',
-      viewMode: 'side',
-      primary: ['rhomboids', 'lats'],
-      secondary: ['rear_delts', 'biceps', 'lower_back', 'traps'],
-      stabilizers: ['hamstrings', 'abs', 'brachioradialis'],
-      tempo: '2-1-1-0',
-      rest: 150,
-      bodyweight: false,
-      jointStress: ['lower_back'],
-      swapIds: ['db_row', 'inverted_row', 'lat_pulldown'],
-      breathing: 'Brace core with a deep inhale; exhale rowing bar cleanly into lower ribs/navel.',
-      cues: [
-        'Hinge hips back to a 45-degree torso angle with flat neutral spine.',
-        'Row bar toward lower ribcage driving elbows back and squeezing mid-back hard.',
-        'Resist lowering the bar smoothly without rounding lumbar spine.'
-      ],
-      mistakes: [
-        { bad: 'Standing almost upright and shrugging', fix: 'Maintain a strict 45-degree hinge angle throughout every rep.' }
-      ],
-      ladder: { easier: 'Chest-Supported DB Row', current: 'Bent-Over Barbell Row', harder: 'Pendlay Explosive Row' }
-    },
-    {
-      id: 'db_row',
-      name: 'Single-Arm Dumbbell Row',
-      category: 'compound',
-      equipment: 'dumbbell',
-      equipProp: 'dumbbells',
-      kinematics: 'row',
-      viewMode: 'side',
-      primary: ['lats', 'rhomboids'],
-      secondary: ['rear_delts', 'biceps', 'brachioradialis'],
-      stabilizers: ['obliques', 'lower_back'],
-      tempo: '3-1-1-0',
-      rest: 105,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['barbell_row', 'inverted_row', 'lat_pulldown'],
-      breathing: 'Inhale letting shoulder protract gently at bottom; exhale sweeping dumbbell toward hip pocket.',
-      cues: [
-        'Brace non-working hand firmly on a bench or rack with flat back.',
-        'Sweep the dumbbell backward in a J-curve toward your hip—not straight up to your armpit.',
-        'Pause 1 second squeezing the lat before a slow 3-second stretch.'
-      ],
-      mistakes: [
-        { bad: 'Twisting torso wildly to heave weight up', fix: 'Keep shoulders square to the floor to isolate lat & rhomboid torque.' }
-      ],
-      ladder: { easier: 'Chest-Supported Row', current: 'Single-Arm DB Row', harder: 'Heavy Kroc Row' }
-    },
-    {
-      id: 'inverted_row',
-      name: 'Bodyweight Inverted Row',
-      category: 'compound',
-      equipment: 'calisthenics',
-      equipProp: 'pullup_bar',
-      kinematics: 'inverted_row',
-      viewMode: 'side',
-      primary: ['rhomboids', 'lats'],
-      secondary: ['rear_delts', 'biceps', 'brachioradialis'],
-      stabilizers: ['abs', 'glutes'],
-      tempo: '2-1-1-1',
-      rest: 105,
-      bodyweight: true,
-      jointStress: [],
-      swapIds: ['db_row', 'pullup', 'barbell_row'],
-      breathing: 'Inhale extending arms fully; exhale pulling sternum to touch the bar.',
-      cues: [
-        'Set bar at waist height, lock body into a rigid straight plank with heels dug in.',
-        'Pull chest directly to the bar while pinching shoulder blades together.',
-        'Hold 1 second at top before lowering smoothly.'
-      ],
-      mistakes: [
-        { bad: 'Hips drooping down on reps', fix: 'Squeeze glutes and brace abs as tightly as a front plank.' }
-      ],
-      ladder: { easier: 'Bent-Knee Inverted Row', current: 'Straight-Body Inverted Row', harder: 'Feet-Elevated / Archer Row' }
-    },
-
-    // === LEGS / SQUAT & HINGE ===
-    {
-      id: 'barbell_squat',
-      name: 'Barbell Back Squat',
-      category: 'compound',
-      equipment: 'gym',
-      equipProp: 'barbell',
-      kinematics: 'squat',
-      viewMode: 'side',
-      primary: ['quads', 'glutes'],
-      secondary: ['hamstrings', 'lower_back'],
-      stabilizers: ['abs', 'calves'],
-      tempo: '3-1-X-0',
-      rest: 210,
-      bodyweight: false,
-      jointStress: ['knees', 'lower_back'],
-      swapIds: ['bulgarian_split_squat', 'goblet_squat', 'bodyweight_pistol'],
-      breathing: 'Take 360-degree Valsalva breath at top, hold brace through the hole, exhale past sticking point.',
-      cues: [
-        'Root whole foot (big toe, pinky toe, heel) into floor; bar centered over midfoot.',
-        'Break hips and knees simultaneously, tracking knees cleanly over middle toes.',
-        'Reach crease-of-hip below top of knee, then drive chest and hips up together.'
-      ],
-      mistakes: [
-        { bad: 'Knees caving inward (valgus) on ascent', fix: 'Actively push knees outward and root outer foot edges.' },
-        { bad: 'Heels lifting off floor', fix: 'Widen stance slightly, turn toes out 15-30 deg, or elevate heels on 2.5 kg plates.' }
-      ],
-      ladder: { easier: 'Goblet Squat', current: 'Barbell Back Squat', harder: 'Paused Tempo Back Squat' }
-    },
-    {
-      id: 'romanian_deadlift',
-      name: 'Romanian Deadlift (RDL)',
-      category: 'compound',
-      equipment: 'gym',
-      equipProp: 'barbell',
-      kinematics: 'rdl',
-      viewMode: 'side',
-      primary: ['hamstrings', 'glutes'],
-      secondary: ['lower_back', 'traps'],
-      stabilizers: ['abs', 'brachioradialis'],
-      tempo: '3-1-1-0',
-      rest: 165,
-      bodyweight: false,
-      jointStress: ['lower_back'],
-      swapIds: ['conventional_deadlift', 'kb_swing', 'bulgarian_split_squat'],
-      breathing: 'Inhale and lock lats at top; hinge hips back under brace; exhale thrusting hips forward.',
-      cues: [
-        'Unlock knees 15 degrees and freeze that knee angle throughout the entire movement.',
-        'Push hips straight back as if shutting a car door while shaving the bar down your thighs.',
-        'Stop as soon as hips stop traveling back (mid-shin), pause 1s in peak hamstring stretch, then drive hips through.'
-      ],
-      mistakes: [
-        { bad: 'Rounding lower back chasing the floor', fix: 'End descent at your true hamstring limit while spine stays neutral.' }
-      ],
-      ladder: { easier: 'Dumbbell RDL', current: 'Barbell RDL', harder: 'Deficit / Single-Leg RDL' }
-    },
-    {
-      id: 'conventional_deadlift',
-      name: 'Conventional Barbell Deadlift',
-      category: 'compound',
-      equipment: 'gym',
-      equipProp: 'barbell',
-      kinematics: 'deadlift',
-      viewMode: 'side',
-      primary: ['glutes', 'hamstrings', 'lower_back'],
-      secondary: ['quads', 'traps', 'lats'],
-      stabilizers: ['abs', 'brachioradialis', 'wrist_flexors'],
-      tempo: '1-1-X-0',
-      rest: 240,
-      bodyweight: false,
-      jointStress: ['lower_back'],
-      swapIds: ['romanian_deadlift', 'kb_swing', 'barbell_squat'],
-      breathing: 'Deep belly brace before pulling slack out of bar; lock lats; exhale cleanly at standing lockout.',
-      cues: [
-        'Stand with bar directly over shoelace knot (midfoot) and shins vertical.',
-        'Pull slack out of the bar until plates click, wedge hips in, and squeeze lats like crushing oranges in armpits.',
-        'Push the floor away with legs first, then drive hips smoothly into the bar at knee height.'
-      ],
-      mistakes: [
-        { bad: 'Jerking the bar off the floor with rounded back', fix: 'Build full tension ("pull the slack") before the plates ever leave the ground.' }
-      ],
-      ladder: { easier: 'Trap-Bar / Elevated Deadlift', current: 'Conventional Deadlift', harder: 'Paused Below-Knee Deadlift' }
-    },
-    {
-      id: 'bulgarian_split_squat',
-      name: 'Bulgarian Split Squat',
-      category: 'compound',
-      equipment: 'dumbbell',
-      equipProp: 'dumbbells',
-      kinematics: 'split_squat',
-      viewMode: 'side',
-      primary: ['quads', 'glutes'],
-      secondary: ['hamstrings'],
-      stabilizers: ['abs', 'calves', 'obliques'],
-      tempo: '3-1-1-0',
-      rest: 120,
-      bodyweight: false,
-      jointStress: ['knees'],
-      swapIds: ['goblet_squat', 'barbell_squat', 'bodyweight_pistol'],
-      breathing: 'Inhale dropping back knee softly toward floor; exhale driving through front midfoot.',
-      cues: [
-        'Rest rear shoelaces lightly on a knee-height bench; keep 85% of weight on front leg.',
-        'Lean torso 15 degrees forward over front thigh for balanced quad + glute loading.',
-        'Drop smoothly until rear knee hovers 2 cm above floor, then drive straight up.'
-      ],
-      mistakes: [
-        { bad: 'Standing on a tightrope and losing balance', fix: 'Keep feet hip-width apart laterally like railroad tracks.' }
-      ],
-      ladder: { easier: 'Bodyweight Split Squat', current: 'Dumbbell Bulgarian Split Squat', harder: 'Deficit / Tempo Split Squat' }
-    },
-    {
-      id: 'goblet_squat',
-      name: 'Dumbbell / Kettlebell Goblet Squat',
-      category: 'compound',
-      equipment: 'dumbbell',
-      equipProp: 'dumbbells',
-      kinematics: 'squat',
-      viewMode: 'front',
-      primary: ['quads', 'glutes'],
-      secondary: ['abs', 'upper_chest'],
-      stabilizers: ['lower_back', 'calves'],
-      tempo: '3-1-1-0',
-      rest: 105,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['barbell_squat', 'bulgarian_split_squat', 'bodyweight_pistol'],
-      breathing: 'Inhale descending between knees; exhale driving upright smoothly.',
-      cues: [
-        'Cup the weight tight against sternum with elbows pointing straight down.',
-        'Sit tall between your hips allowing elbows to lightly brush inner knees at bottom.',
-        'Drive through full foot to standing without pitching chest forward.'
-      ],
-      mistakes: [
-        { bad: 'Holding weight away from chest', fix: 'Pin weight against upper sternum to offload lower back.' }
-      ],
-      ladder: { easier: 'Bodyweight Tempo Squat', current: 'Goblet Squat', harder: 'Front Squat / Barbell Back Squat' }
-    },
-    {
-      id: 'bodyweight_pistol',
-      name: 'Single-Leg Pistol / Shrimp Squat',
-      category: 'compound',
-      equipment: 'bodyweight',
-      equipProp: 'none',
-      kinematics: 'split_squat',
-      viewMode: 'side',
-      primary: ['quads', 'glutes'],
-      secondary: ['hamstrings', 'calves'],
-      stabilizers: ['abs', 'obliques'],
-      tempo: '3-1-1-0',
-      rest: 120,
-      bodyweight: true,
-      jointStress: ['knees'],
-      swapIds: ['bulgarian_split_squat', 'goblet_squat', 'box_jump'],
-      breathing: 'Inhale controlling single-leg descent; exhale driving through grounded heel & midfoot.',
-      cues: [
-        'Extend free leg straight forward and reach arms out for counterbalance.',
-        'Control descent slowly without collapsing onto the ankle.',
-        'Drive through whole foot to full hip lockout.'
-      ],
-      mistakes: [
-        { bad: 'Plopping into bottom uncontrollably', fix: 'Use a low box target until you own a 3-second eccentric.' }
-      ],
-      ladder: { easier: 'Box-Assisted Pistol Squat', current: 'Full Pistol Squat', harder: 'Weighted Counterbalance Pistol' }
-    },
-    {
-      id: 'standing_calf_raise',
-      name: 'Full-Stretch Standing Calf Raise',
-      category: 'isolation',
-      equipment: 'dumbbell',
-      equipProp: 'box',
-      kinematics: 'calf_raise',
-      viewMode: 'side',
-      primary: ['calves'],
-      secondary: [],
-      stabilizers: ['quads', 'abs'],
-      tempo: '3-2-1-1',
-      rest: 60,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['box_jump'],
-      breathing: 'Inhale sinking heels deep into a 2-second bottom stretch; exhale rising high onto big-toe mound.',
-      cues: [
-        'Stand on a step or plate with knees straight (targets gastrocnemius maximally).',
-        'Pause a full 2 seconds at the bottom stretch to eliminate Achilles tendon bounce.',
-        'Drive straight up onto the ball of the big toe and hold 1s at peak.'
-      ],
-      mistakes: [
-        { bad: 'Bouncing rapidly through partial reps', fix: 'Strict 2-second dead pause at bottom stretch doubles hypertrophy stimulus.' }
-      ],
-      ladder: { easier: 'Bilateral Floor Calf Raise', current: 'Step Calf Raise', harder: 'Single-Leg Weighted Calf Raise' }
-    },
-
-    // === ARMS (BICEPS / TRICEPS) ===
-    {
-      id: 'incline_db_curl',
-      name: 'Incline Dumbbell Bicep Curl',
-      category: 'isolation',
-      equipment: 'dumbbell',
-      equipProp: 'dumbbells',
-      kinematics: 'curl',
-      viewMode: 'side',
-      primary: ['biceps'],
-      secondary: ['brachioradialis', 'wrist_flexors'],
-      stabilizers: ['front_delts'],
-      tempo: '3-1-1-1',
-      rest: 75,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['hammer_curl', 'chinup'],
-      breathing: 'Inhale stretching biceps behind torso; exhale curling with supinated wrists.',
-      cues: [
-        'Recline bench to 45 degrees so upper arms hang straight down behind your torso (long-head stretch).',
-        'Keep elbows pinned in place without swinging forward.',
-        'Turn pinkies slightly upward at top peak contraction and resist a 3-second descent.'
-      ],
-      mistakes: [
-        { bad: 'Swinging elbows forward into front delts', fix: 'Anchor upper arms pointing straight at the floor throughout the rep.' }
-      ],
-      ladder: { easier: 'Standing DB Curl', current: 'Incline DB Curl', harder: 'Bayesian Cable Curl' }
-    },
-    {
-      id: 'hammer_curl',
-      name: 'Heavy Neutral Hammer Curl',
-      category: 'isolation',
-      equipment: 'dumbbell',
-      equipProp: 'dumbbells',
-      kinematics: 'curl',
-      viewMode: 'front',
-      primary: ['brachioradialis', 'biceps'],
-      secondary: ['wrist_flexors'],
-      stabilizers: ['abs', 'front_delts'],
-      tempo: '2-1-1-0',
-      rest: 90,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['aw_back_pressure', 'incline_db_curl', 'chinup'],
-      breathing: 'Exhale curling thumbs toward shoulders; inhale controlling lowering.',
-      cues: [
-        'Keep thumbs pointing straight up (neutral grip) to heavily load brachioradialis and brachialis.',
-        'Keep wrists stiff and slightly cocked up (rising engagement for arm wrestlers).',
-        'Lock elbows by your ribs and avoid lower-back sway.'
-      ],
-      mistakes: [
-        { bad: 'Letting wrists bend backward under load', fix: 'Maintain neutral/slightly risen knuckles to build true arm-thickness and back pressure.' }
-      ],
-      ladder: { easier: 'Alternating DB Hammer Curl', current: 'Heavy Hammer Curl', harder: 'Fat-Grip / Belt Hammer Drag' }
-    },
-    {
-      id: 'triceps_pushdown',
-      name: 'Overhead / Cable Triceps Extension',
-      category: 'isolation',
-      equipment: 'gym',
-      equipProp: 'cable',
-      kinematics: 'triceps_ext',
-      viewMode: 'side',
-      primary: ['triceps'],
-      secondary: [],
-      stabilizers: ['abs', 'lats'],
-      tempo: '3-1-1-1',
-      rest: 75,
-      bodyweight: false,
-      jointStress: ['elbows'],
-      swapIds: ['pushup_diamond', 'weighted_dip'],
-      breathing: 'Inhale into deep elbow flexion stretch; exhale locking elbows cleanly.',
-      cues: [
-        'Pin upper arms firmly in position so only the elbow hinge moves.',
-        'Use full range of motion—let forearms flex deeply past 90 degrees for long-head growth.',
-        'Split rope handles outward slightly at full lockout for a 1-second squeeze.'
-      ],
-      mistakes: [
-        { bad: 'Leaning over the stack using bodyweight', fix: 'Stand tall, lock ribs down, and isolate elbow extension.' }
-      ],
-      ladder: { easier: 'Band Pushdown', current: 'Cable Triceps Extension', harder: 'Overhead Rope Long-Head Extension' }
-    },
-
-    // === ARM WRESTLING SPECIALIST VECTORS (RESEARCH-BACKED) ===
-    {
-      id: 'aw_belt_pronation',
-      name: 'Arm Wrestling Belt Pronation Lift',
-      category: 'compound',
-      equipment: 'armwrestling',
-      equipProp: 'aw_belt',
-      kinematics: 'aw_pronation',
-      viewMode: 'front',
-      primary: ['pronators', 'brachioradialis'],
-      secondary: ['biceps', 'wrist_flexors'],
-      stabilizers: ['lats', 'abs'],
-      tempo: '2-2-X-1',
-      rest: 150,
-      bodyweight: false,
-      jointStress: ['elbows'],
-      swapIds: ['aw_rising_lift', 'hammer_curl'],
-      breathing: 'Brace core and lat; exhale driving thumb upward and inward against the judo belt loop.',
-      cues: [
-        'Loop judo/nylon belt over the base of your thumb and wrap behind the back of your hand.',
-        'Keep elbow locked at a tight 85-90 degree angle tucked close to your body.',
-        'Drive pronation (rotating thumb toward face) while lifting cleanly off the pin or cable—hold peak 2 seconds.'
-      ],
-      mistakes: [
-        { bad: 'Letting wrist dump downward while pronating', fix: 'Keep knuckles high (rising) simultaneously to mirror true Toproll mechanics.' }
-      ],
-      ladder: { easier: 'Seated Dumbbell Pronation', current: 'Belt Pronation Lift', harder: 'Heavy Isometric Pronation Hold (5s)' }
-    },
-    {
-      id: 'aw_rolling_cup',
-      name: 'Rolling Handle Wrist Cupping',
-      category: 'compound',
-      equipment: 'armwrestling',
-      equipProp: 'aw_cable',
-      kinematics: 'aw_cupping',
-      viewMode: 'side',
-      primary: ['wrist_flexors'],
-      secondary: ['brachioradialis', 'biceps'],
-      stabilizers: ['lats', 'pronators'],
-      tempo: '2-1-X-2',
-      rest: 135,
-      bodyweight: false,
-      jointStress: ['elbows'],
-      swapIds: ['aw_fat_grip_hold', 'aw_belt_pronation'],
-      breathing: 'Inhale allowing controlled finger-tip open; exhale snapping fingers and wrist into a deep cup.',
-      cues: [
-        'Anchor forearm flat on bench/table pad with wrist clear of the edge.',
-        'Clamp fingers securely onto fat/rolling handle (or barbell/dumbbell) and flex wrist fully inward.',
-        'Hold full wrist cup for 2 seconds to condition flexor carpi ulnaris & radialis.'
-      ],
-      mistakes: [
-        { bad: 'Bending elbow instead of flexing the wrist', fix: 'Keep forearm glued to the pad so 100% of torque flows through wrist flexors.' }
-      ],
-      ladder: { easier: 'Dumbbell Wrist Curl', current: 'Rolling Handle Cupping', harder: 'Cable Table-Height High-Load Cup' }
-    },
-    {
-      id: 'aw_rising_lift',
-      name: 'Knuckle Rising Lift (Radial Deviation)',
-      category: 'isolation',
-      equipment: 'armwrestling',
-      equipProp: 'aw_belt',
-      kinematics: 'aw_rising',
-      viewMode: 'side',
-      primary: ['brachioradialis', 'wrist_flexors'],
-      secondary: ['pronators', 'biceps'],
-      stabilizers: ['front_delts'],
-      tempo: '2-2-1-1',
-      rest: 120,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['aw_belt_pronation', 'hammer_curl'],
-      breathing: 'Exhale driving index-knuckle skyward; inhale lowering gently without snapping tendon.',
-      cues: [
-        'Drape belt over your top index-finger knuckle while keeping arm bent at 90 degrees.',
-        'Lift solely through radial deviation—keeping your knuckles higher than your wrist at all times.',
-        'Hold isometric peak 2 seconds to bulletproof hand height on the arm-wrestling table.'
-      ],
-      mistakes: [
-        { bad: 'Using shoulder shrug to hoist the strap', fix: 'Lock upper arm vertical by your ribs and isolate radial wrist rise.' }
-      ],
-      ladder: { easier: 'Light Strap Rising', current: 'Standing Knuckle Rising Lift', harder: 'Heavy Static Rising Hold (6s)' }
-    },
-    {
-      id: 'aw_back_pressure',
-      name: 'Table-Angle Back-Pressure Drag',
-      category: 'compound',
-      equipment: 'armwrestling',
-      equipProp: 'aw_cable',
-      kinematics: 'aw_back_pressure',
-      viewMode: 'side',
-      primary: ['brachioradialis', 'lats', 'biceps'],
-      secondary: ['pronators', 'wrist_flexors', 'rhomboids'],
-      stabilizers: ['abs', 'obliques'],
-      tempo: '2-2-X-1',
-      rest: 165,
-      bodyweight: false,
-      jointStress: ['elbows'],
-      swapIds: ['chinup', 'hammer_curl', 'db_row'],
-      breathing: 'Brace core + lat; exhale dragging forearm straight back toward your shoulder while holding angle.',
-      cues: [
-        'Set cable slightly above table height using a strap or rolling handle.',
-        'Keep hand tight to shoulder (tight arm angle) and drag backward using lat + brachioradialis together.',
-        'Never let your bicep open past 100 degrees—protect the distal tendon.'
-      ],
-      mistakes: [
-        { bad: 'Opening arm straight under heavy load', fix: 'Maintain tight defensive elbow angle and pull with lat + body weight as one unit.' }
-      ],
-      ladder: { easier: 'Single-Arm Hammer Cable Row', current: 'Back-Pressure Drag', harder: 'Heavy Isometric 90-Deg Table Drag' }
-    },
-    {
-      id: 'aw_side_pressure',
-      name: 'Internal Rotation Side-Pressure Cable',
-      category: 'isolation',
-      equipment: 'armwrestling',
-      equipProp: 'aw_cable',
-      kinematics: 'aw_side_pressure',
-      viewMode: 'front',
-      primary: ['mid_chest', 'front_delts', 'wrist_flexors'],
-      secondary: ['lats', 'pronators', 'obliques'],
-      stabilizers: ['abs', 'biceps'],
-      tempo: '3-2-1-0',
-      rest: 135,
-      bodyweight: false,
-      jointStress: ['shoulders', 'elbows'],
-      swapIds: ['cable_fly', 'aw_rolling_cup'],
-      breathing: 'Exhale rotating forearm across centerline with shoulder locked; inhale controlling eccentric.',
-      cues: [
-        'Keep elbow pinned firmly to torso (or table pad) with forearm bent 90 degrees.',
-        'Drive sideways across your body using subscapularis, pec, and lat—keeping shoulder behind your hand.',
-        'Prioritize controlled 3-second eccentrics to thicken medial elbow ligaments safely.'
-      ],
-      mistakes: [
-        { bad: 'Letting hand lag behind shoulder (arm-break position)', fix: 'Always keep your gaze and shoulder aligned directly behind your hand.' }
-      ],
-      ladder: { easier: 'Band Internal Rotation (20 reps blood-flow)', current: 'Side-Pressure Cable', harder: 'Table-Pad Isometric Side Hold' }
-    },
-    {
-      id: 'aw_fat_grip_hold',
-      name: 'Thick-Bar / Towel Tendon Blood-Flow Hold',
-      category: 'isolation',
-      equipment: 'armwrestling',
-      equipProp: 'pullup_bar',
-      kinematics: 'pullup',
-      viewMode: 'front',
-      primary: ['wrist_flexors', 'brachioradialis'],
-      secondary: ['lats', 'pronators'],
-      stabilizers: ['abs'],
-      tempo: '1-5-1-0',
-      rest: 90,
-      bodyweight: true,
-      jointStress: [],
-      swapIds: ['aw_rolling_cup', 'hammer_curl'],
-      breathing: 'Steady rhythmic nasal breathing during timed hangs/holds—never hold breath.',
-      cues: [
-        'Wrap a thick towel over a pull-up bar or attach Fat Gripz to dumbbells.',
-        'Clamp crush-grip tightly and perform controlled partial-wrist squeezes or 20-30s active hangs.',
-        'Builds tendon vascularity, finger containment, and post-session recovery.'
-      ],
-      mistakes: [
-        { bad: 'Dead-hanging with relaxed shoulders', fix: 'Keep shoulders packed downward to protect labrum while forearms burn.' }
-      ],
-      ladder: { easier: 'Two-Hand Dead Hang', current: 'Thick-Towel Active Hang', harder: 'One-Arm Assisted Towel Hang' }
-    },
-
-    // === ATHLETIC POWER & COMBAT / BOXING ===
-    {
-      id: 'kb_swing',
-      name: 'Explosive Kettlebell / DB Hip Swing',
-      category: 'compound',
-      equipment: 'dumbbell',
-      equipProp: 'kettlebell',
-      kinematics: 'kb_swing',
-      viewMode: 'side',
-      primary: ['glutes', 'hamstrings'],
-      secondary: ['lower_back', 'abs', 'front_delts'],
-      stabilizers: ['lats', 'brachioradialis'],
-      tempo: '1-0-X-0',
-      rest: 90,
-      bodyweight: false,
-      jointStress: ['lower_back'],
-      swapIds: ['romanian_deadlift', 'box_jump'],
-      breathing: 'Sharp inhale on hip hinge; sharp forceful "tss!" exhale as hips snap to vertical plank.',
-      cues: [
-        'Hike bell high between thighs with neutral spine—this is a crisp hip hinge, NOT a squat.',
-        'Snap glutes and quads violently so arms float weight to chest height effortlessly.',
-        'Wait until forearms touch upper thighs before hinging again.'
-      ],
-      mistakes: [
-        { bad: 'Lifting the weight with front delts', fix: 'Treat arms as ropes; 100% of height comes from explosive hip extension.' }
-      ],
-      ladder: { easier: 'Dumbbell Romanian Deadlift', current: 'Two-Hand Explosive Swing', harder: 'Single-Arm Hardstyle Swing' }
-    },
-    {
-      id: 'box_jump',
-      name: 'Explosive Countermovement Jump',
-      category: 'compound',
-      equipment: 'bodyweight',
-      equipProp: 'box',
-      kinematics: 'box_jump',
-      viewMode: 'side',
-      primary: ['quads', 'glutes', 'calves'],
-      secondary: ['hamstrings'],
-      stabilizers: ['abs'],
-      tempo: '1-0-X-1',
-      rest: 120,
-      bodyweight: true,
-      jointStress: ['knees'],
-      swapIds: ['kb_swing', 'bodyweight_pistol'],
-      breathing: 'Quick inhale on quarter-squat dip; explosive exhale driving arms and hips skyward.',
-      cues: [
-        'Perform a crisp quarter-squat countermovement throwing arms back, then explode vertically.',
-        'Land softly like a ninja on midfoot with knees tracking cleanly over toes.',
-        'Step down—never jump backward off an elevated box—and reset fully between reps for max RFD.'
-      ],
-      mistakes: [
-        { bad: 'Doing 20 sloppy cardio jumps while fatigued', fix: 'Keep reps crisp (4-6 reps) with maximum vertical intent.' }
-      ],
-      ladder: { easier: 'Squat Jump (Low Impact)', current: 'Box / Vertical Countermovement Jump', harder: 'Single-Leg Broad Jump' }
-    },
-    {
-      id: 'rotational_punch',
-      name: 'Explosive Rotational Cable / Band Punch',
-      category: 'compound',
-      equipment: 'combat',
-      equipProp: 'cable',
-      kinematics: 'rotational_punch',
-      viewMode: 'front',
-      primary: ['obliques', 'mid_chest', 'front_delts'],
-      secondary: ['triceps', 'glutes', 'quads'],
-      stabilizers: ['abs', 'calves'],
-      tempo: '2-0-X-0',
-      rest: 75,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['medball_slam', 'pushup_standard'],
-      breathing: 'Sharp boxing exhale ("shh!") syncing rear-foot pivot, hip snap, and fist extension.',
-      cues: [
-        'Stand in staggered orthodox/southpaw fight stance with rear hand loaded by jawline.',
-        'Pivot rear heel outward, whip hips through, and fire punch straight down the centerline.',
-        'Control the return smoothly to train eccentric rotational deceleration.'
-      ],
-      mistakes: [
-        { bad: 'Pushing only with the arm while feet stay glued', fix: 'Initiate force from rear foot pivot -> hip torque -> shoulder snap.' }
-      ],
-      ladder: { easier: 'Shadowbox Resistance Band Cross', current: 'Cable Rotational Cross', harder: 'Landmine Explosive Punch Press' }
-    },
-    {
-      id: 'medball_slam',
-      name: 'Explosive Overhead Slam / Conditioning',
-      category: 'compound',
-      equipment: 'combat',
-      equipProp: 'medball',
-      kinematics: 'medball_slam',
-      viewMode: 'side',
-      primary: ['abs', 'lats', 'obliques'],
-      secondary: ['triceps', 'glutes', 'quads'],
-      stabilizers: ['front_delts', 'lower_back'],
-      tempo: '1-0-X-0',
-      rest: 75,
-      bodyweight: false,
-      jointStress: [],
-      swapIds: ['rotational_punch', 'hanging_leg_raise'],
-      breathing: 'Inhale reaching tall overhead; explosive violent exhale driving ball through the floor.',
-      cues: [
-        'Rise onto toes reaching tall overhead with braced ribs (do not hyperextend low back).',
-        'Crunch abs and whip lats down simultaneously, slamming ball directly in front of toes.',
-        'Drop hips cleanly to catch/pick up and fire again with max intent.'
-      ],
-      mistakes: [
-        { bad: 'Slamming with straight stiff legs and rounded back', fix: 'Drop into an athletic hinge/squat as you follow through.' }
-      ],
-      ladder: { easier: 'Bodyweight Explosive Woodchop', current: 'Overhead Med-Ball Slam', harder: 'Rotational Side-to-Side Slam' }
-    },
-    {
-      id: 'guard_shadow_burn',
-      name: 'High-Guard Boxing Combo Burnout',
-      category: 'isolation',
-      equipment: 'combat',
-      equipProp: 'dumbbells',
-      kinematics: 'boxing_guard',
-      viewMode: 'front',
-      primary: ['front_delts', 'side_delts', 'obliques'],
-      secondary: ['triceps', 'abs', 'traps'],
-      stabilizers: ['calves', 'quads'],
-      tempo: '1-0-X-0',
-      rest: 60,
-      bodyweight: true,
-      jointStress: [],
-      swapIds: ['lateral_raise', 'rotational_punch'],
-      breathing: 'Crisp staccato exhale on every punch (1-2-3-2) while keeping chin tucked.',
-      cues: [
-        'Hold light 1-2 kg dumbbells (or bare fists) pinned tightly to cheekbones in high guard.',
-        'Snap rapid straight jabs, crosses, and hooks without dropping elbows or guard hand.',
-        'Maintain light bouncy footwork and tight ribcage throughout 30-45s work rounds.'
-      ],
-      mistakes: [
-        { bad: 'Dropping non-punching hand to waist', fix: 'Glue non-punching glove to cheekbone on every single strike.' }
-      ],
-      ladder: { easier: 'Bare-Hand Guard Drills', current: 'Weighted High-Guard Burnout', harder: '3-Min Championship Tempo Rounds' }
-    },
-
-    // === CORE & POSTURE ===
-    {
-      id: 'hanging_leg_raise',
-      name: 'Hanging Strict Leg Raise',
-      category: 'isolation',
-      equipment: 'calisthenics',
-      equipProp: 'pullup_bar',
-      kinematics: 'leg_raise',
-      viewMode: 'side',
-      primary: ['abs'],
-      secondary: ['obliques', 'wrist_flexors'],
-      stabilizers: ['lats', 'quads'],
-      tempo: '2-1-1-1',
-      rest: 75,
-      bodyweight: true,
-      jointStress: [],
-      swapIds: ['ab_plank_hollow', 'medball_slam'],
-      breathing: 'Exhale curling pelvis upward toward ribcage; inhale lowering with zero pendulum swing.',
-      cues: [
-        'Engage lats slightly in an active hang to kill body swing.',
-        'Curl your tailbone/pelvis upward (spinal flexion)—not just swinging legs from the hip flexors.',
-        'Lower slowly over 2 seconds to a dead stop before the next rep.'
-      ],
-      mistakes: [
-        { bad: 'Swinging legs up with momentum', fix: 'Pause 1 second dead-still at the bottom of every rep.' }
-      ],
-      ladder: { easier: 'Hanging Knee Tuck', current: 'Hanging Leg Raise', harder: 'Strict Toes-to-Bar' }
-    },
-    {
-      id: 'ab_plank_hollow',
-      name: 'Hollow-Body / RKC Iron Plank',
-      category: 'isolation',
-      equipment: 'bodyweight',
-      equipProp: 'none',
-      kinematics: 'hollow_plank',
-      viewMode: 'side',
-      primary: ['abs', 'obliques'],
-      secondary: ['quads', 'glutes'],
-      stabilizers: ['front_delts', 'lats'],
-      tempo: '1-5-1-0',
-      rest: 60,
-      bodyweight: true,
-      jointStress: [],
-      swapIds: ['hanging_leg_raise', 'medball_slam'],
-      breathing: 'Short tense breaths behind a braced abdominal wall ("shield breath").',
-      cues: [
-        'Press lower back flat (in hollow hold) or tuck tailbone hard (in RKC plank).',
-        'Pull elbows mentally toward toes and squeeze glutes + quads at 100% tension.',
-        'Log reps as high-tension 5-second isometric pulses or 30-45s holds.'
-      ],
-      mistakes: [
-        { bad: 'Passively hanging out for 3 minutes with arched back', fix: 'Maximal full-body irradiation for 25-40 seconds beats sloppy multi-minute planks.' }
-      ],
-      ladder: { easier: 'Tucked Hollow Hold', current: 'Full Hollow / RKC Plank', harder: 'Ab-Wheel Rollout / Dragon Flag Neg' }
-    }
-  ];
-
-  const EXERCISE_MAP = {};
-  EXERCISES.forEach(function (ex) { EXERCISE_MAP[ex.id] = ex; });
-
-  const exported = { MUSCLES: MUSCLES, DISCIPLINES: DISCIPLINES, EXERCISES: EXERCISES, EXERCISE_MAP: EXERCISE_MAP };
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = exported;
-  } else {
-    root.IronPulseData = exported;
+  var LIST = [];
+  function X(id, name, move, pattern, load, gear, level, primary, secondary, joints, cues, bad, fix, breath) {
+    var main = ['hpush', 'incline', 'vpush', 'vpull', 'hpull', 'squat', 'hinge', 'lunge', 'dip', 'power'].indexOf(pattern) !== -1;
+    LIST.push({
+      id: id, name: name, move: move, kinematics: move, pattern: pattern, load: load, gear: gear, level: level,
+      primary: primary, secondary: secondary, joints: joints, cues: cues, bad: bad, fix: fix, breath: breath,
+      category: main ? 'compound' : 'isolation', bodyweight: load === 'body' || load === 'time'
+    });
   }
+
+  /* ---------- chest ---------- */
+  X('barbell_bench', 'Barbell Bench Press', 'bench_press', 'hpush', 'bar', ['barbell', 'bench'], 2, ['mid_chest', 'upper_chest'], ['front_delts', 'triceps'], ['shoulders'],
+    ['Pull your shoulder blades back and down, and keep them there.', 'Lower the bar to the bottom of your chest, elbows about halfway between your ribs and straight out.', 'Push your feet into the floor and press the bar up and slightly back.'],
+    'Elbows flared straight out', 'Tuck them to around 45 degrees. It is easier on the shoulders and stronger.', 'Breathe in at the top, hold on the way down, breathe out as you press.');
+  X('db_bench', 'Dumbbell Bench Press', 'db_bench', 'hpush', 'pair', ['dumbbell', 'bench'], 1, ['mid_chest', 'upper_chest'], ['front_delts', 'triceps'], ['shoulders'],
+    ['Start with the dumbbells over your shoulders, blades pulled back.', 'Lower until your elbows are just below the bench.', 'Press up and slightly in, without banging the weights together.'],
+    'Cutting the bottom short', 'Use a weight you can lower until you feel a stretch across the chest.', 'Breathe in on the way down, out on the way up.');
+  X('barbell_incline', 'Incline Barbell Press', 'incline_barbell', 'incline', 'bar', ['barbell', 'bench'], 2, ['upper_chest', 'mid_chest'], ['front_delts', 'triceps'], ['shoulders'],
+    ['Set the bench to about 30 degrees.', 'Lower the bar to your upper chest, just under the collarbones.', 'Press straight up until your arms are long.'],
+    'Bench set too steep', 'Above 45 degrees it turns into a shoulder press. Drop it to 30.', 'Breathe in on the way down, out past the hardest point.');
+  X('db_incline_press', 'Incline Dumbbell Press', 'incline_press', 'incline', 'pair', ['dumbbell', 'bench'], 1, ['upper_chest', 'mid_chest'], ['front_delts', 'triceps'], ['shoulders'],
+    ['Bench at 30 degrees, feet flat, blades back.', 'Lower the dumbbells to the sides of your upper chest.', 'Press up and bring them close at the top.'],
+    'Arching until only your shoulders touch', 'Keep your hips and upper back on the pad so the chest does the work.', 'Breathe in on the way down, out on the way up.');
+  X('chest_press_machine', 'Machine Chest Press', 'chest_press', 'hpush', 'stack', ['machine'], 1, ['mid_chest'], ['front_delts', 'triceps'], [],
+    ['Set the seat so the handles line up with the middle of your chest.', 'Keep your back on the pad and your shoulders down.', 'Press to nearly straight arms, then return slowly.'],
+    'Shoulders rolling forward at the end', 'Stop just before that happens and keep your chest tall.', 'Breathe out as you press, in as you return.');
+  X('pushup_standard', 'Push-Up', 'pushup', 'hpush', 'body', [], 1, ['mid_chest', 'upper_chest'], ['triceps', 'front_delts', 'abs'], [],
+    ['Hands a little wider than your shoulders, body in one straight line.', 'Lower until your chest is a fist away from the floor.', 'Push the floor away and squeeze your glutes the whole time.'],
+    'Hips sagging', 'Squeeze your glutes and pull your ribs down, or raise your hands on a bench.', 'Breathe in on the way down, out on the way up.');
+  X('pushup_incline', 'Incline Push-Up', 'pushup_incline', 'hpush', 'body', [], 1, ['mid_chest'], ['triceps', 'front_delts', 'abs'], [],
+    ['Put your hands on a bench, table or step.', 'Lower your chest to the edge in one straight line.', 'Press back up. The lower the surface, the harder it gets.'],
+    'Head dropping first', 'Look slightly ahead so your chest arrives first.', 'Breathe in on the way down, out on the way up.');
+  X('pushup_decline', 'Decline Push-Up', 'pushup_decline', 'incline', 'body', ['box'], 2, ['upper_chest', 'front_delts'], ['triceps', 'mid_chest', 'abs'], ['shoulders'],
+    ['Feet on a step, hands on the floor, body straight.', 'Lower until your head and chest are just above the floor.', 'Press up without letting your hips drop.'],
+    'Lower back arching', 'Tuck your tailbone and brace your stomach.', 'Breathe in on the way down, out on the way up.');
+  X('pushup_diamond', 'Diamond Push-Up', 'pushup_diamond', 'triceps', 'body', [], 2, ['triceps', 'mid_chest'], ['front_delts', 'abs'], ['elbows'],
+    ['Hands together under your chest, thumbs and index fingers touching.', 'Lower with your elbows close to your sides.', 'Press up until your arms are straight.'],
+    'Elbows flaring wide', 'Keep them brushing your ribs. Go to your knees if you need to.', 'Breathe in on the way down, out on the way up.');
+  X('weighted_dip', 'Dip', 'dip', 'dip', 'body', ['dips'], 2, ['mid_chest', 'triceps'], ['front_delts'], ['shoulders'],
+    ['Start with straight arms and your shoulders pressed down.', 'Lean forward slightly and lower until your upper arms are level with the floor.', 'Press up without swinging your legs.'],
+    'Dropping too deep', 'Stop when your upper arms reach level. Going lower strains the front of the shoulder.', 'Breathe in on the way down, out on the way up.');
+  X('cable_fly', 'Cable Fly', 'cable_fly', 'chest_iso', 'stack', ['cable'], 1, ['mid_chest', 'upper_chest'], ['front_delts'], ['shoulders'],
+    ['Stand split, chest tall, with a small bend in your elbows.', 'Sweep your arms together as if hugging a barrel.', 'Pause with your hands in front of your chest, then open slowly.'],
+    'Turning it into a press', 'Keep the same elbow bend from start to finish.', 'Breathe out as your hands meet, in as they open.');
+  X('db_fly', 'Dumbbell Fly', 'db_fly', 'chest_iso', 'pair', ['dumbbell', 'bench'], 1, ['mid_chest'], ['front_delts', 'upper_chest'], ['shoulders'],
+    ['Lie back with the dumbbells above your chest, palms facing.', 'Open your arms wide with a soft elbow until you feel a stretch.', 'Bring them back up along the same arc.'],
+    'Going too heavy', 'This is a stretch exercise. Use about half your press weight.', 'Breathe in as you open, out as you close.');
+
+  /* ---------- shoulders ---------- */
+  X('barbell_ohp', 'Overhead Press', 'ohp', 'vpush', 'bar', ['barbell'], 2, ['front_delts', 'side_delts'], ['triceps', 'upper_chest', 'abs'], ['shoulders', 'lower_back'],
+    ['Hold the bar at your collarbones, wrists over elbows.', 'Squeeze your glutes and press the bar straight up, moving your head back to let it pass.', 'Finish with the bar over the middle of your feet.'],
+    'Leaning back to finish', 'Squeeze your glutes, pull your ribs down, and drop the weight if it still happens.', 'Big breath before each rep, out at the top.');
+  X('db_shoulder_press', 'Seated Dumbbell Press', 'seated_press', 'vpush', 'pair', ['dumbbell', 'bench'], 1, ['front_delts', 'side_delts'], ['triceps'], ['shoulders'],
+    ['Sit tall against the pad with the dumbbells at ear height.', 'Press up and slightly in.', 'Lower until your hands are level with your ears.'],
+    'Lower back peeling off the pad', 'Plant your feet and keep your ribs down.', 'Breathe out as you press, in as you lower.');
+  X('pike_pushup', 'Pike Push-Up', 'pike_pushup', 'vpush', 'body', [], 2, ['front_delts', 'side_delts'], ['triceps', 'upper_chest'], ['shoulders'],
+    ['Walk your feet in until your hips are high.', 'Lower the top of your head towards the floor, slightly in front of your hands.', 'Press back up to straight arms.'],
+    'Hips dropping into a push-up', 'Keep your hips high so your shoulders carry the load.', 'Breathe in on the way down, out on the way up.');
+  X('lateral_raise', 'Lateral Raise', 'lateral_raise', 'side_delt', 'pair', ['dumbbell'], 1, ['side_delts'], ['front_delts', 'traps'], [],
+    ['Stand tall with a slight forward lean and soft elbows.', 'Raise your arms out to the sides, slightly in front of you.', 'Stop at shoulder height and lower slowly.'],
+    'Swinging the weights up', 'Halve the weight and pause for a second at the top.', 'Breathe out on the way up, in on the way down.');
+  X('rear_delt_fly', 'Rear Delt Fly', 'rear_fly', 'rear_delt', 'pair', ['dumbbell'], 1, ['rear_delts', 'rhomboids'], ['traps'], [],
+    ['Hinge until your chest is close to parallel with the floor.', 'Open your arms wide, leading with your elbows.', 'Pause, then lower without swinging.'],
+    'Pulling with the upper back only', 'Think about reaching wide, not squeezing your blades together.', 'Breathe out as you open, in as you lower.');
+  X('face_pull', 'Face Pull', 'face_pull', 'rear_delt', 'stack', ['cable'], 1, ['rear_delts', 'rhomboids'], ['traps', 'side_delts'], [],
+    ['Set the rope at about eye height.', 'Pull towards your forehead and turn your hands back as you arrive.', 'Pause with your elbows high, then return slowly.'],
+    'Leaning back to move the weight', 'Lighten the stack until your body stays still.', 'Breathe out as you pull, in as you return.');
+  X('db_shrug', 'Dumbbell Shrug', 'shrug', 'trap', 'pair', ['dumbbell'], 1, ['traps'], ['brachioradialis'], [],
+    ['Stand tall with straight arms.', 'Lift your shoulders straight up towards your ears.', 'Hold for a second and lower all the way.'],
+    'Rolling the shoulders', 'Move straight up and straight down.', 'Breathe out on the way up, in on the way down.');
+
+  /* ---------- back ---------- */
+  X('pullup', 'Pull-Up', 'pullup', 'vpull', 'body', ['bar'], 3, ['lats', 'rhomboids'], ['biceps', 'rear_delts', 'brachioradialis'], ['shoulders'],
+    ['Hang with straight arms, palms facing away.', 'Pull your elbows down towards your ribs until your chin clears the bar.', 'Lower under control to a full hang.'],
+    'Half reps', 'Do fewer, full ones, or use a band or an assisted machine.', 'Breathe out on the way up, in on the way down.');
+  X('chinup', 'Chin-Up', 'chinup', 'vpull', 'body', ['bar'], 2, ['lats', 'biceps'], ['rhomboids', 'brachioradialis'], ['elbows'],
+    ['Palms facing you, hands shoulder width.', 'Pull your chest towards the bar and keep your legs quiet.', 'Lower to straight arms every rep.'],
+    'Kicking to get over the bar', 'Slow the lowering to three seconds and stop when form goes.', 'Breathe out on the way up, in on the way down.');
+  X('lat_pulldown', 'Lat Pulldown', 'pulldown', 'vpull', 'stack', ['cable'], 1, ['lats'], ['biceps', 'rhomboids', 'rear_delts'], [],
+    ['Lock your thighs under the pad and reach tall.', 'Pull the bar to your upper chest, elbows down and slightly forward.', 'Let it rise slowly until your arms are straight.'],
+    'Leaning far back', 'Keep a small lean and pull with your elbows, not your body.', 'Breathe out as you pull, in as it rises.');
+  X('straight_arm_pulldown', 'Straight-Arm Pulldown', 'straight_arm_pulldown', 'lat_iso', 'stack', ['cable'], 1, ['lats'], ['triceps', 'abs'], [],
+    ['Hinge slightly, arms long, hands on the bar.', 'Sweep the bar down to your thighs without bending your elbows further.', 'Let it rise until you feel your lats stretch.'],
+    'Pushing with the triceps', 'Fix your elbow angle and move only at the shoulder.', 'Breathe out as you pull, in as it rises.');
+  X('barbell_row', 'Barbell Row', 'row', 'hpull', 'bar', ['barbell'], 2, ['rhomboids', 'lats'], ['rear_delts', 'biceps', 'lower_back', 'traps'], ['lower_back'],
+    ['Hinge until your chest is just above your hips, back flat.', 'Pull the bar to your lower ribs.', 'Lower it until your arms are straight, without standing up.'],
+    'Standing up as you pull', 'Take weight off until your torso stays still.', 'Hold your breath as you pull, breathe out as you lower.');
+  X('db_row', 'One-Arm Dumbbell Row', 'db_row', 'hpull', 'single', ['dumbbell', 'bench'], 1, ['lats', 'rhomboids'], ['biceps', 'rear_delts'], [],
+    ['Hand and knee on the bench, back flat.', 'Pull the dumbbell towards your hip.', 'Lower until your shoulder blade stretches, then repeat.'],
+    'Twisting to lift more', 'Keep both shoulders facing the floor.', 'Breathe out as you pull, in as you lower.');
+  X('cable_row', 'Seated Cable Row', 'cable_row', 'hpull', 'stack', ['cable'], 1, ['rhomboids', 'lats'], ['biceps', 'rear_delts', 'traps'], [],
+    ['Sit tall with soft knees.', 'Pull the handle to your stomach and squeeze your shoulder blades.', 'Reach forward slowly without rounding your lower back.'],
+    'Rocking back and forth', 'Keep your torso within a few degrees of upright.', 'Breathe out as you pull, in as you reach.');
+  X('chest_supported_row', 'Chest-Supported Row', 'chest_supported_row', 'hpull', 'pair', ['dumbbell', 'bench'], 1, ['rhomboids', 'lats'], ['rear_delts', 'biceps', 'traps'], [],
+    ['Lie chest down on an incline bench.', 'Pull your elbows back past your ribs.', 'Lower until your arms hang straight.'],
+    'Chest lifting off the pad', 'Stay glued to the pad so your back does the work.', 'Breathe out as you pull, in as you lower.');
+  X('inverted_row', 'Inverted Row', 'inverted_row', 'hpull', 'body', ['bar'], 1, ['rhomboids', 'lats'], ['biceps', 'rear_delts', 'abs'], [],
+    ['Hang under a bar at hip height with your body straight.', 'Pull your chest to the bar.', 'Lower until your arms are straight. Walk your feet in to make it easier.'],
+    'Hips sagging', 'Squeeze your glutes and move as one plank.', 'Breathe out as you pull, in as you lower.');
+  X('back_extension', 'Back Extension', 'back_extension', 'hinge_iso', 'body', ['machine'], 1, ['lower_back', 'glutes'], ['hamstrings'], ['lower_back'],
+    ['Set the pad just below your hip bones.', 'Lower with a flat back until you feel your hamstrings.', 'Squeeze your glutes to rise until your body is straight.'],
+    'Leaning back at the top', 'Stop when your body makes a straight line.', 'Breathe in on the way down, out on the way up.');
+
+  /* ---------- legs ---------- */
+  X('barbell_squat', 'Back Squat', 'squat', 'squat', 'bar', ['barbell'], 2, ['quads', 'glutes'], ['hamstrings', 'lower_back', 'abs'], ['knees', 'lower_back'],
+    ['Set the bar on your upper back and brace your stomach.', 'Sit down between your hips, knees following your toes.', 'Drive up through the whole foot, chest and hips rising together.'],
+    'Heels lifting', 'Push your hips back a little more, or put small plates under your heels.', 'Big breath at the top, hold it down and up, breathe out at the top.');
+  X('front_squat', 'Front Squat', 'front_squat', 'squat', 'bar', ['barbell'], 3, ['quads'], ['glutes', 'abs', 'rhomboids'], ['knees'],
+    ['Rest the bar on the front of your shoulders with your elbows high.', 'Sit straight down and stay upright.', 'Drive your elbows up as you stand.'],
+    'Elbows dropping', 'Lift your elbows first, then your hips.', 'Big breath at the top, out as you finish.');
+  X('goblet_squat', 'Goblet Squat', 'goblet_squat', 'squat', 'single', ['dumbbell'], 1, ['quads', 'glutes'], ['abs', 'hamstrings'], ['knees'],
+    ['Hold one dumbbell against your chest.', 'Sit down until your elbows pass inside your knees.', 'Stand up tall and squeeze your glutes.'],
+    'Falling forward', 'Keep the weight touching your chest and your heels down.', 'Breathe in on the way down, out on the way up.');
+  X('bodyweight_squat', 'Bodyweight Squat', 'bodyweight_squat', 'squat', 'body', [], 1, ['quads', 'glutes'], ['hamstrings', 'abs'], [],
+    ['Feet shoulder width, toes slightly out.', 'Sit back and down, arms reaching forward for balance.', 'Stand up by pushing the floor away.'],
+    'Knees caving in', 'Push them out in line with your toes.', 'Breathe in on the way down, out on the way up.');
+  X('bodyweight_pistol', 'Pistol Squat', 'pistol', 'squat', 'body', [], 3, ['quads', 'glutes'], ['hamstrings', 'abs', 'calves'], ['knees'],
+    ['Stand on one leg with the other reaching forward.', 'Sit down slowly, heel flat, arms out for balance.', 'Press up without letting the free foot touch.'],
+    'Dropping into the bottom', 'Hold a door frame or squat to a chair until you own the lowering.', 'Breathe in on the way down, out on the way up.');
+  X('leg_press', 'Leg Press', 'leg_press', 'squat', 'stack', ['machine'], 1, ['quads', 'glutes'], ['hamstrings'], ['knees'],
+    ['Feet shoulder width in the middle of the platform.', 'Lower until your knees reach about 90 degrees.', 'Press through your whole foot and stop just before your knees lock.'],
+    'Hips curling off the seat', 'Stop the descent before your lower back leaves the pad.', 'Breathe in on the way down, out as you press.');
+  X('bulgarian_split_squat', 'Bulgarian Split Squat', 'split_squat', 'lunge', 'pair', ['dumbbell', 'bench'], 2, ['quads', 'glutes'], ['hamstrings', 'abs'], ['knees'],
+    ['Rest your back foot on a bench, front foot a long step ahead.', 'Drop your back knee straight down.', 'Drive up through the front heel.'],
+    'Pushing off the back foot', 'Treat the back leg as a stand. The front leg does the lifting.', 'Breathe in on the way down, out on the way up.');
+  X('reverse_lunge', 'Reverse Lunge', 'lunge', 'lunge', 'pair', ['dumbbell'], 1, ['quads', 'glutes'], ['hamstrings', 'calves'], ['knees'],
+    ['Step back and land on the ball of your foot.', 'Lower until your back knee is just above the floor.', 'Push through the front foot to stand.'],
+    'Stepping back in a straight line and wobbling', 'Keep your feet hip width apart, like on two train tracks.', 'Breathe in as you step, out as you stand.');
+  X('step_up', 'Step-Up', 'step_up', 'lunge', 'pair', ['dumbbell', 'box'], 1, ['quads', 'glutes'], ['hamstrings', 'calves'], ['knees'],
+    ['Put your whole foot on the step.', 'Lean slightly forward and stand up on that leg.', 'Lower slowly instead of dropping.'],
+    'Bouncing off the bottom foot', 'Lift the toes of the bottom foot before you push.', 'Breathe out as you step up, in as you lower.');
+  X('leg_extension', 'Leg Extension', 'leg_extension', 'quad_iso', 'stack', ['machine'], 1, ['quads'], [], ['knees'],
+    ['Line your knees up with the machine pivot.', 'Straighten your legs and squeeze for a second.', 'Lower over two or three seconds.'],
+    'Kicking the weight up', 'Use a weight you can hold still at the top.', 'Breathe out on the way up, in on the way down.');
+  X('romanian_deadlift', 'Romanian Deadlift', 'rdl', 'hinge', 'bar', ['barbell'], 2, ['hamstrings', 'glutes'], ['lower_back', 'traps'], ['lower_back'],
+    ['Start standing, bar against your thighs, knees soft.', 'Push your hips back and slide the bar down your legs.', 'Stop when your hamstrings are tight, then drive your hips forward.'],
+    'Rounding to reach the floor', 'Depth is where your hamstrings stop you, not where the floor is.', 'Breathe in on the way down, out as you stand.');
+  X('db_rdl', 'Dumbbell Romanian Deadlift', 'db_rdl', 'hinge', 'pair', ['dumbbell'], 1, ['hamstrings', 'glutes'], ['lower_back', 'traps'], ['lower_back'],
+    ['Hold the dumbbells in front of your thighs.', 'Push your hips back with a flat back.', 'Squeeze your glutes to stand tall.'],
+    'Squatting it', 'Your shins should stay almost vertical. Move your hips, not your knees.', 'Breathe in on the way down, out as you stand.');
+  X('conventional_deadlift', 'Deadlift', 'deadlift', 'hinge', 'bar', ['barbell'], 3, ['glutes', 'hamstrings', 'lower_back'], ['quads', 'traps', 'lats', 'brachioradialis'], ['lower_back'],
+    ['Bar over the middle of your feet, shins close, back flat.', 'Pull the slack out of the bar, then push the floor away.', 'Finish standing tall with your glutes squeezed.'],
+    'Hips shooting up first', 'Tighten your lats and think of a leg press, not a pull.', 'Big breath before you pull, out at the top.');
+  X('sumo_deadlift', 'Sumo Deadlift', 'sumo_deadlift', 'hinge', 'bar', ['barbell'], 3, ['glutes', 'quads'], ['hamstrings', 'lower_back', 'traps'], ['lower_back'],
+    ['Stand wide with your toes out and hands inside your knees.', 'Open your knees and lift your chest.', 'Push the floor apart and stand tall.'],
+    'Knees falling in', 'Bring your stance in a little and keep pushing your knees out.', 'Big breath before you pull, out at the top.');
+  X('leg_curl', 'Lying Leg Curl', 'leg_curl', 'ham_iso', 'stack', ['machine'], 1, ['hamstrings'], ['calves'], [],
+    ['Line your knees up with the pivot, pad above your heels.', 'Curl your heels towards your hips.', 'Lower over two or three seconds.'],
+    'Hips lifting off the pad', 'Press your hips down and lighten the stack.', 'Breathe out as you curl, in as you lower.');
+  X('hip_thrust', 'Barbell Hip Thrust', 'hip_thrust', 'glute', 'bar', ['barbell', 'bench'], 2, ['glutes'], ['hamstrings', 'quads'], [],
+    ['Upper back on the bench, padded bar across your hips.', 'Drive through your heels until your body is level.', 'Hold for a second, chin tucked.'],
+    'Arching at the top', 'Tuck your chin and ribs. Stop when your hips are level.', 'Breathe out on the way up, in on the way down.');
+  X('glute_bridge', 'Glute Bridge', 'glute_bridge', 'glute', 'body', [], 1, ['glutes'], ['hamstrings', 'abs'], [],
+    ['Lie down with your knees bent and feet flat.', 'Push through your heels and lift your hips.', 'Squeeze for two seconds at the top.'],
+    'Pushing from the lower back', 'Tuck your tailbone before you lift.', 'Breathe out on the way up, in on the way down.');
+  X('standing_calf_raise', 'Standing Calf Raise', 'standing_calf', 'calf', 'pair', ['dumbbell'], 1, ['calves'], [], [],
+    ['Balls of your feet on a step, heels hanging.', 'Drop your heels until you feel a stretch.', 'Rise as high as you can and hold for a second.'],
+    'Bouncing', 'Pause at the bottom and at the top.', 'Breathe out on the way up, in on the way down.');
+  X('calf_raise_body', 'Bodyweight Calf Raise', 'standing_calf', 'calf', 'body', [], 1, ['calves'], [], [],
+    ['Stand on a step with your heels hanging, hand on a wall.', 'Lower into a stretch.', 'Rise high and hold. Use one leg when two get easy.'],
+    'Rushing the reps', 'Two seconds down, one second hold at the top.', 'Breathe out on the way up, in on the way down.');
+  X('seated_calf_raise', 'Seated Calf Raise', 'seated_calf', 'calf', 'pair', ['dumbbell', 'bench'], 1, ['calves'], [], [],
+    ['Sit with the balls of your feet on a plate and weights on your knees.', 'Lower your heels fully.', 'Press up onto your toes and pause.'],
+    'Short, quick reps', 'Count one second at each end.', 'Breathe out on the way up, in on the way down.');
+
+  /* ---------- arms ---------- */
+  X('barbell_curl', 'Barbell Curl', 'barbell_curl', 'biceps', 'bar', ['barbell'], 1, ['biceps'], ['brachioradialis', 'wrist_flexors'], ['elbows'],
+    ['Stand tall with your elbows at your sides.', 'Curl the bar up without moving your upper arms.', 'Lower all the way over two or three seconds.'],
+    'Swinging from the hips', 'Stand with your back against a wall for a set to feel the difference.', 'Breathe out as you curl, in as you lower.');
+  X('incline_db_curl', 'Incline Dumbbell Curl', 'incline_curl', 'biceps', 'pair', ['dumbbell', 'bench'], 1, ['biceps'], ['brachioradialis'], ['elbows'],
+    ['Lie back on an incline bench and let your arms hang.', 'Curl with your elbows staying behind your body.', 'Lower to a full stretch.'],
+    'Elbows drifting forward', 'Keep them pointing at the floor for the whole rep.', 'Breathe out as you curl, in as you lower.');
+  X('hammer_curl', 'Hammer Curl', 'hammer_curl', 'biceps', 'pair', ['dumbbell'], 1, ['brachioradialis', 'biceps'], ['wrist_flexors'], ['elbows'],
+    ['Palms facing each other, elbows at your sides.', 'Curl until your forearms are nearly vertical.', 'Lower slowly.'],
+    'Shoulders helping', 'Pull your shoulders down before every rep.', 'Breathe out as you curl, in as you lower.');
+  X('triceps_pushdown', 'Triceps Pushdown', 'pushdown', 'triceps', 'stack', ['cable'], 1, ['triceps'], [], ['elbows'],
+    ['Elbows at your sides, slight forward lean.', 'Push down until your arms are straight.', 'Let the bar rise until your forearms pass level.'],
+    'Elbows moving forward and back', 'Pin them to your ribs and lighten the stack.', 'Breathe out as you push, in as it rises.');
+  X('overhead_extension', 'Overhead Triceps Extension', 'overhead_extension', 'triceps', 'single', ['dumbbell'], 1, ['triceps'], ['abs'], ['elbows', 'shoulders'],
+    ['Hold one dumbbell overhead with both hands.', 'Bend your elbows and lower it behind your head.', 'Straighten your arms without arching your back.'],
+    'Elbows flaring wide', 'Point them forward and squeeze your glutes.', 'Breathe in as you lower, out as you extend.');
+  X('skullcrusher', 'Lying Triceps Extension', 'skullcrusher', 'triceps', 'bar', ['barbell', 'bench'], 2, ['triceps'], [], ['elbows'],
+    ['Lie back with the bar over your forehead, arms tilted slightly back.', 'Bend only at the elbows and lower the bar behind your head.', 'Extend back to the start.'],
+    'Turning it into a press', 'Keep your upper arms still and use less weight.', 'Breathe in as you lower, out as you extend.');
+
+  /* ---------- arm wrestling ---------- */
+  X('aw_belt_pronation', 'Strap Pronation', 'aw_pronation', 'aw', 'single', ['table'], 1, ['pronators', 'brachioradialis'], ['wrist_flexors'], ['elbows'],
+    ['Wrap the strap over your knuckles with your elbow on the pad.', 'Turn your palm down against the pull.', 'Come back slowly without losing the wrist.'],
+    'Lifting the elbow', 'Keep it planted and turn only the forearm.', 'Breathe out as you turn, in as you return.');
+  X('aw_rolling_cup', 'Cable Wrist Cup', 'aw_cupping', 'aw', 'stack', ['cable', 'table'], 1, ['wrist_flexors'], ['pronators', 'biceps'], ['elbows'],
+    ['Elbow on the pad, handle low in your fingers.', 'Curl your fingers, then your wrist towards you.', 'Open slowly, all the way to your fingertips.'],
+    'Pulling with the arm', 'Fix your elbow angle and move only the wrist.', 'Breathe out as you cup, in as you open.');
+  X('aw_rising_lift', 'Rising Wrist Lift', 'aw_rising', 'aw', 'single', ['table'], 1, ['brachioradialis', 'wrist_flexors'], ['biceps'], ['elbows'],
+    ['Hold the strap handle with your thumb on top and elbow bent.', 'Tilt your knuckles up towards you.', 'Hold for a second and lower slowly.'],
+    'Curling the elbow', 'Keep it at 90 degrees. Only the wrist moves.', 'Breathe out as you lift, in as you lower.');
+  X('aw_back_pressure', 'Back Pressure Drag', 'aw_back_pressure', 'aw', 'stack', ['cable', 'table'], 2, ['brachioradialis', 'lats', 'biceps'], ['rhomboids'], ['elbows'],
+    ['Set your hand as you would on the table.', 'Pull straight back with your whole body, elbow angle locked.', 'Return slowly without opening your arm.'],
+    'Arm opening under load', 'Lower the weight until your elbow angle never changes.', 'Breathe out as you drag, in as you return.');
+  X('aw_side_pressure', 'Side Pressure', 'aw_side_pressure', 'aw', 'stack', ['cable', 'table'], 2, ['mid_chest', 'front_delts', 'wrist_flexors'], ['obliques', 'pronators'], ['elbows', 'shoulders'],
+    ['Stand side on to the cable with your hand in front of your shoulder.', 'Turn your body and arm together towards the pin.', 'Keep your hand in line with your shoulder.'],
+    'Shoulder left behind the hand', 'Rotate your chest with the arm. This protects your upper arm.', 'Breathe out as you turn, in as you return.');
+  X('aw_fat_grip_hold', 'Towel Hang', 'towel_hang', 'grip', 'time', ['bar'], 2, ['wrist_flexors', 'brachioradialis'], ['lats', 'biceps'], [],
+    ['Loop two towels over a bar and grip them hard.', 'Hang with your shoulders pulled down and arms slightly bent.', 'Hold until just before your grip fails.'],
+    'Hanging on loose shoulders', 'Pull your shoulder blades down before you lift your feet.', 'Slow, steady breaths.');
+
+  /* ---------- power and conditioning ---------- */
+  X('kb_swing', 'Kettlebell Swing', 'kb_swing', 'power', 'single', ['kettlebell'], 2, ['glutes', 'hamstrings'], ['lower_back', 'abs', 'front_delts'], ['lower_back'],
+    ['Hike the bell back between your legs with a flat back.', 'Snap your hips forward and let the bell float to chest height.', 'Let it fall, then hinge at the last moment.'],
+    'Lifting with your arms', 'Your arms are ropes. The hips throw the bell.', 'Sharp breath out as your hips snap.');
+  X('box_jump', 'Box Jump', 'box_jump', 'power', 'body', ['box'], 2, ['quads', 'glutes', 'calves'], ['hamstrings', 'abs'], ['knees'],
+    ['Dip quickly and swing your arms back.', 'Jump up and land softly with your whole foot on the box.', 'Stand tall, then step down.'],
+    'Landing in a deep squat', 'Use a lower box. The jump should be high, not the box.', 'Breathe out as you jump.');
+  X('rotational_punch', 'Cable Punch', 'rotational_punch', 'power', 'stack', ['cable'], 2, ['obliques', 'mid_chest', 'front_delts'], ['triceps', 'glutes', 'quads'], ['shoulders'],
+    ['Stand in your fighting stance with the cable behind you.', 'Turn the back foot and hip, then let the fist follow.', 'Return slowly to your guard.'],
+    'Punching with the arm only', 'Start every rep from the back foot.', 'Sharp breath out with every punch.');
+  X('medball_slam', 'Medicine Ball Slam', 'medball_slam', 'power', 'single', ['ball'], 1, ['abs', 'lats', 'obliques'], ['triceps', 'glutes', 'quads'], [],
+    ['Reach tall with the ball overhead.', 'Pull it down hard in front of your feet.', 'Hinge and bend your knees to pick it up.'],
+    'Rounding to pick it up', 'Sit your hips back and keep your chest up.', 'Sharp breath out as you slam.');
+  X('guard_shadow_burn', 'Weighted Shadow Boxing', 'boxing', 'conditioning', 'time', [], 1, ['front_delts', 'side_delts', 'obliques'], ['triceps', 'abs', 'traps'], [],
+    ['Hands at your cheekbones, chin down. Light weights are optional.', 'Throw straight, relaxed punches from the hips.', 'Bring each hand straight back to your face.'],
+    'Dropping the other hand', 'Keep it touching your cheek while you punch.', 'Short breath out with every punch.');
+  X('mountain_climber', 'Mountain Climber', 'mountain_climber', 'conditioning', 'time', [], 1, ['abs', 'quads'], ['front_delts', 'obliques', 'glutes'], [],
+    ['Start at the top of a push-up.', 'Drive one knee towards your chest, then switch.', 'Keep your hips level and your hands under your shoulders.'],
+    'Hips bouncing up', 'Slow down until your back stays flat.', 'Breathe steadily, out with every second step.');
+
+  /* ---------- core ---------- */
+  X('hanging_leg_raise', 'Hanging Leg Raise', 'leg_raise', 'core', 'body', ['bar'], 2, ['abs'], ['obliques', 'wrist_flexors', 'quads'], [],
+    ['Hang still with your shoulders pulled down.', 'Raise your legs and curl your hips up at the top.', 'Lower slowly without swinging. Bend your knees to make it easier.'],
+    'Swinging', 'Pause for a second at the bottom of every rep.', 'Breathe out on the way up, in on the way down.');
+  X('ab_plank_hollow', 'Plank', 'plank', 'core', 'time', [], 1, ['abs', 'obliques'], ['glutes', 'quads', 'front_delts'], [],
+    ['Elbows under your shoulders, body in one line.', 'Tuck your tailbone and squeeze your glutes.', 'Pull your elbows towards your toes without moving.'],
+    'Lower back sagging', 'Stop the set there. A tight 20 seconds beats a loose minute.', 'Short breaths behind a tight stomach.');
+  X('side_plank', 'Side Plank', 'side_plank', 'core', 'time', [], 1, ['obliques'], ['abs', 'glutes', 'side_delts'], ['shoulders'],
+    ['Elbow under your shoulder, feet stacked.', 'Lift your hips until your body is straight.', 'Hold, then switch sides.'],
+    'Hips dropping back', 'Push them slightly forward and squeeze your glutes.', 'Slow, steady breaths.');
+  X('crunch', 'Crunch', 'crunch', 'core', 'body', [], 1, ['abs'], ['obliques'], [],
+    ['Lie down with your knees bent and fingertips at your ears.', 'Curl your ribs towards your hips.', 'Lower slowly until your shoulder blades touch.'],
+    'Pulling on your neck', 'Keep space under your chin and lift with your ribs.', 'Breathe out as you curl, in as you lower.');
+  X('cable_crunch', 'Cable Crunch', 'cable_crunch', 'core', 'stack', ['cable'], 1, ['abs'], ['obliques'], [],
+    ['Kneel facing the stack with the rope beside your head.', 'Curl your ribs to your hips, rounding your back.', 'Rise slowly to a stretch.'],
+    'Sitting back on your heels', 'Keep your hips still and bend only your spine.', 'Breathe out as you curl, in as you rise.');
+  X('dead_bug', 'Dead Bug', 'dead_bug', 'core', 'body', [], 1, ['abs'], ['obliques', 'quads'], [],
+    ['Lie down with your arms up and knees over your hips.', 'Lower the opposite arm and leg, back pressed to the floor.', 'Return and switch sides.'],
+    'Lower back lifting', 'Move your leg only as far as your back stays flat.', 'Breathe out as you reach, in as you return.');
+  X('russian_twist', 'Russian Twist', 'russian_twist', 'core', 'single', [], 1, ['obliques'], ['abs'], ['lower_back'],
+    ['Sit back with your chest tall and knees bent.', 'Turn your whole chest to one side, then the other.', 'Hold a weight close to make it harder.'],
+    'Moving only your arms', 'Your shoulders should turn with your hands.', 'Breathe out on every turn.');
+  X('ab_wheel', 'Ab Wheel Rollout', 'ab_wheel', 'core', 'body', ['wheel'], 3, ['abs'], ['lats', 'obliques', 'front_delts'], ['lower_back'],
+    ['Kneel with the wheel under your shoulders.', 'Roll out as far as you can keep your back flat.', 'Pull back with your stomach, not your hips.'],
+    'Lower back arching', 'Shorten the roll and tuck your tailbone first.', 'Breathe in as you roll out, out as you return.');
+
+  var MAP = {};
+  LIST.forEach(function (ex) { MAP[ex.id] = ex; });
+
+  function has(ex, items) { return ex.gear.every(function (g) { return items.indexOf(g) !== -1; }); }
+  // Other exercises that train the same thing, best match first
+  function alternatives(id, items, avoidJoints) {
+    var ex = MAP[id]; if (!ex) return [];
+    var near = { hpush: ['incline', 'dip'], incline: ['hpush'], dip: ['hpush', 'triceps'], vpull: ['hpull', 'lat_iso'], hpull: ['vpull', 'rear_delt'], squat: ['lunge', 'quad_iso'], lunge: ['squat'], hinge: ['glute', 'hinge_iso', 'ham_iso'], glute: ['hinge'], ham_iso: ['hinge'], quad_iso: ['squat'], vpush: ['side_delt'], power: ['conditioning', 'hinge'] };
+    return LIST.filter(function (o) { return o.id !== id && (!items || has(o, items)); }).map(function (o) {
+      var s = 0;
+      if (o.pattern === ex.pattern) s += 6; else if ((near[ex.pattern] || []).indexOf(o.pattern) !== -1) s += 3;
+      o.primary.forEach(function (m) { if (ex.primary.indexOf(m) !== -1) s += 3; else if (ex.secondary.indexOf(m) !== -1) s += 1; });
+      if (avoidJoints && o.joints.some(function (j) { return avoidJoints.indexOf(j) !== -1; })) s -= 4;
+      s -= Math.abs(o.level - ex.level) * 0.5;
+      return { ex: o, s: s };
+    }).filter(function (r) { return r.s >= 3; }).sort(function (a, b) { return b.s - a.s; }).map(function (r) { return r.ex; });
+  }
+
+  var api = { MUSCLES: MUSCLES, GEAR: GEAR, GEAR_PRESETS: GEAR_PRESETS, LOADS: LOADS, EXERCISES: LIST, EXERCISE_MAP: MAP, has: has, alternatives: alternatives };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.IronPulseData = api;
 })(typeof window !== 'undefined' ? window : globalThis);

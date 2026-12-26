@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Run IronPulse QA, Version Control & Exercise Science Suite
+      - name: Check the app's logic and data
         run: node scripts/qa-check.js
 
       - name: Setup JDK 17 (compiles --release 11 bytecode cleanly)
@@ -109,3 +109,36 @@ jobs:
             dist/*.apk
             dist/version.json
           generate_release_notes: true
+
+  # Opens the APK on an Android 14 emulator: setup, saved data, camera and body detection
+  try-on-android:
+    needs: qa-and-build-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: IronPulse-APK-${{ github.run_number }}
+          path: dist
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-front emulated -camera-back emulated
+          script: python3 scripts/device-smoke.py dist/*.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Android-screens-${{ github.run_number }}
+          path: build/device/
+          retention-days: 30

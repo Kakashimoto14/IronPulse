@@ -1,156 +1,131 @@
+// Checks that run before every build: node scripts/qa-check.js
 'use strict';
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const ROOT = path.join(__dirname, '..'), WWW = path.join(ROOT, 'assets/www'), js = p => require(path.join(WWW, 'js', p));
+const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const Data = js('data/exercises.js'), Coach = js('engine/coach.js'), Food = js('engine/nutrition.js'), Body = js('engine/physique.js'), Motion = js('engine/motion.js'), DB = js('db.js'), Sample = js('data/sample-athlete.js');
+const DAY = 864e5, NOW = new Date(2026, 5, 10, 12).getTime(), MAP = Data.EXERCISE_MAP;
+let n = 0;
+const test = (name, run) => { try { run(); n++; console.log('ok      ' + name); } catch (e) { console.error('NOT OK  ' + name + '\n' + e.stack); process.exitCode = 1; } };
 
-const assert = require('assert');
-const Data = require('../assets/www/js/data/exercises.js');
-const Prog = require('../assets/www/js/engine/progression.js');
-const Builder = require('../assets/www/js/engine/program-builder.js');
-const Kin = require('../assets/www/js/engine/kinematics.js');
-
-console.log('=== IronPulse Automated QA & Sports-Science Integrity Check ===');
-
-// 1. Verify Exercise Database Integrity
-assert(Data.EXERCISES.length >= 34, 'Expected at least 34 exercises, got ' + Data.EXERCISES.length);
-const seenIds = new Set();
-for (const ex of Data.EXERCISES) {
-  assert(!seenIds.has(ex.id), 'Duplicate exercise id: ' + ex.id);
-  seenIds.add(ex.id);
-  assert(ex.name && ex.name.length > 2, 'Missing name on ' + ex.id);
-  assert(Kin.PROFILES[ex.kinematics], 'Missing kinematics profile "' + ex.kinematics + '" for ' + ex.id);
-  assert(ex.primary.length > 0, 'Missing primary muscles on ' + ex.id);
-  for (const m of [...ex.primary, ...ex.secondary, ...ex.stabilizers]) {
-    assert(Data.MUSCLES[m], 'Unknown muscle id "' + m + '" in ' + ex.id);
-  }
-  assert(ex.cues.length >= 3, 'Expected >= 3 coaching cues on ' + ex.id);
-  assert(ex.mistakes.length >= 1, 'Expected >= 1 Form Doctor mistake/fix on ' + ex.id);
-  assert(ex.ladder && ex.ladder.easier && ex.ladder.harder, 'Missing progression ladder on ' + ex.id);
-  for (const sw of ex.swapIds) {
-    assert(Data.EXERCISE_MAP[sw], 'Broken swapId "' + sw + '" on ' + ex.id);
-  }
-}
-console.log('[PASS] Exercise database (' + Data.EXERCISES.length + ' movements, muscle maps, kinematics & swap graphs valid)');
-
-// 2. Verify Onboarding Program Generator across all 8 disciplines x 2 sexes x 5 equipment x 3 levels
-const disciplines = Object.keys(Data.DISCIPLINES);
-assert.strictEqual(disciplines.length, 8, 'Expected all 8 disciplines');
-const sexes = ['male', 'female'];
-const equips = ['hybrid', 'gym', 'calisthenics', 'dumbbell', 'armwrestling'];
-const exps = ['beginner', 'intermediate', 'advanced'];
-let combos = 0;
-
-for (const disc of disciplines) {
-  for (const sex of sexes) {
-    for (const eq of equips) {
-      for (const exp of exps) {
-        const plan = Builder.generateProgram({
-          sex, discipline: disc, equipment: eq, experience: exp,
-          daysPerWeek: 4, sessionMinutes: 60, recoveryMode: 'shift',
-          jointSafeguards: ['shoulders']
-        });
-        assert(plan.days.length === 4, 'Expected 4 days for ' + disc);
-        for (const day of plan.days) {
-          assert(day.exercises.length >= 3, 'Too few exercises on day for ' + disc + '/' + eq);
-          for (const item of day.exercises) {
-            assert(Data.EXERCISE_MAP[item.exerciseId], 'Invalid exercise generated: ' + item.exerciseId);
-            assert(item.sets >= 2, 'Invalid set count');
-          }
-        }
-        combos++;
-      }
-    }
-  }
-}
-console.log('[PASS] Program generator verified across ' + combos + ' onboarding combinations (8 disciplines x Male/Female x Equipment x Experience)');
-
-// 3. Verify Sports-Science Progression & Fatigue Math
-assert.strictEqual(Prog.epley1RM(100, 1), 100);
-assert(Prog.epley1RM(100, 10) > 130 && Prog.epley1RM(100, 10) < 135, 'Epley 1RM formula check failed');
-
-const recBw = Prog.recommendNextTarget([{ sets: [{ done: true, warmup: false, weight: 0, reps: 12, rir: '1-2' }] }], [8, 12], true, 'compound');
-assert(recBw.reps === 14, 'Bodyweight double-progression check failed');
-
-const recLoad = Prog.recommendNextTarget([{ sets: [{ done: true, warmup: false, weight: 60, reps: 10, rir: '1-2' }] }], [6, 10], false, 'compound');
-assert(recLoad.weight === 62.5 && recLoad.reps === 6, 'Weighted compound load jump check failed');
-
-const fatigue = Prog.computeMuscleFatigue([{
-  completedAt: Date.now() - 3600000,
-  exercises: [{ exerciseId: 'aw_belt_pronation', sets: [{ done: true, warmup: false }, { done: true, warmup: false }, { done: true, warmup: false }] }]
-}], Data.EXERCISE_MAP, Date.now(), 'shift');
-assert(fatigue.pronators > 30 && fatigue.pronators <= 100, 'Fatigue heatmap calculation failed');
-
-const fTier = Prog.evaluateStrengthTier('female', 55, 55, 'press');
-const mTier = Prog.evaluateStrengthTier('male', 65, 65, 'press');
-assert(fTier.tier === 'ADVANCED' && mTier.tier === 'NOVICE', 'Sex-adjusted relative strength standard mismatch');
-
-console.log('[PASS] 1RM math, double progression, fatigue decay & Male/Female strength standards verified');
-
-// 4. Verify Version Control & OTA Updater SemVer Logic
-const fs = require('fs');
-const Updater = require('../assets/www/js/engine/updater.js');
-const rootVer = JSON.parse(fs.readFileSync('version.json', 'utf8'));
-const webVer = JSON.parse(fs.readFileSync('assets/www/version.json', 'utf8'));
-assert(/^[0-9]+\.[0-9]+\.[0-9]+$/.test(rootVer.version), 'Invalid SemVer in version.json: ' + rootVer.version);
-assert.strictEqual(rootVer.version, webVer.version, 'Root version.json and assets/www/version.json out of sync');
-assert.strictEqual(rootVer.tag, 'v' + rootVer.version, 'Tag must equal v<version>');
-assert.strictEqual(Updater.compareSemver('v1.2.0', '1.1.0'), 1);
-assert.strictEqual(Updater.compareSemver('v1.10.0', 'v1.2.0'), 1);
-assert.strictEqual(Updater.compareSemver('v1.1.0', '1.1.0'), 0);
-assert.strictEqual(Updater.compareSemver('1.0.9', '1.1.0'), -1);
-console.log('[PASS] Version control (v' + rootVer.version + ') & OTA SemVer comparator verified');
-
-
-// 5. Verify v1.2.0 Native Widget & Charts Asset Integrity
-assert(fs.existsSync('android/src/com/kakashimoto/ironpulse/IronPulseWidgetProvider.java'), 'Missing IronPulseWidgetProvider.java');
-assert(fs.existsSync('android/res/layout/widget_ironpulse.xml'), 'Missing widget_ironpulse.xml');
-assert(fs.existsSync('android/res/xml/ironpulse_widget_info.xml'), 'Missing ironpulse_widget_info.xml');
-assert(fs.existsSync('assets/www/js/engine/charts.js'), 'Missing charts.js');
-const manifestXml = fs.readFileSync('android/AndroidManifest.xml', 'utf8');
-assert(manifestXml.includes('IronPulseWidgetProvider'), 'Widget provider not registered in AndroidManifest.xml');
-console.log('[PASS] Native Android Home Screen Widget & Analytics Charts verified');
-
-
-// 6. Verify v2.0.0 Real 3D WebGL Sculpted Meshes & 3D Kinematics Coverage
-const Kin3D = require('../assets/www/js/engine/kinematics-3d.js');
-assert(fs.existsSync('assets/www/js/data/mesh-male.js'), 'Missing 3D male mesh');
-assert(fs.existsSync('assets/www/js/data/mesh-female.js'), 'Missing 3D female mesh');
-assert(fs.existsSync('assets/www/js/engine/webgl-3d.js'), 'Missing WebGL 3D engine');
-for (const ex of Data.EXERCISES) {
-  assert(Kin3D.PROFILES[ex.kinematics], 'Missing 3D kinematics profile for ' + ex.id + ' (' + ex.kinematics + ')');
-}
-console.log('[PASS] 3D WebGL sculpted Male/Female meshes & all 3D exercise kinematics verified');
-
-
-// 7. Verify v3.0.0 Analytical 2-Bone 3D IK Solver & Smart Flexible Program Engine
-assert(typeof Kin3D.solveTwoBoneIK === 'function', 'Missing solveTwoBoneIK in kinematics-3d.js');
-const testJoints = [
-  [0,0.95,0],[0,1.14,0],[0,1.34,0],[0,1.48,0],[0,1.59,0],
-  [-0.238,1.445,0],[-0.448,1.27,-0.015],[-0.616,1.11,0.015],
-  [0.238,1.445,0],[0.448,1.27,-0.015],[0.616,1.11,0.015],
-  [-0.106,0.935,0],[-0.124,0.495,0.015],[-0.132,0.075,-0.012],
-  [0.106,0.935,0],[0.124,0.495,0.015],[0.132,0.075,-0.012]
-];
-for (const profName of Object.keys(Kin3D.PROFILES)) {
-  for (const u of [0.0, 0.25, 0.5, 0.75]) {
-    const res = Kin3D.computeSkinMatrices(testJoints, profName, u, false);
-    assert(res.bones.length === 17 * 16, 'Invalid bone matrix count for ' + profName);
-    for (let k = 0; k < res.bones.length; k++) {
-      assert(Number.isFinite(res.bones[k]), 'NaN/Inf in 3D IK matrix for ' + profName + ' at u=' + u);
-    }
-  }
-}
-for (const splitId of Object.keys(Builder.SPLIT_STYLES)) {
-  const prog = Builder.generateProgram({
-    discipline: 'aesthetics', splitStyle: splitId, priorityMuscle: 'shoulders',
-    experience: 'intermediate', equipment: 'hybrid', daysPerWeek: 5, sessionMinutes: 60,
-    recoveryMode: 'standard', jointSafeguards: []
+test('every file the page loads exists, and every script parses', () => {
+  const files = [...read('assets/www/index.html').matchAll(/(?:src|href)="([^"#]+)"/g)].map(m => m[1]);
+  assert(files.length > 20);
+  files.forEach(f => {
+    assert(fs.existsSync(path.join(WWW, f)), f + ' is missing');
+    if (/\.js$/.test(f)) new (require('vm').Script)(fs.readFileSync(path.join(WWW, f), 'utf8'), { filename: f });
   });
-  assert(prog.days.length === 5, 'Expected 5 days for split ' + splitId);
-  for (const dm of Object.keys(Builder.DAILY_MODES)) {
-    const adapted = Builder.adaptDayForSession(prog.days[0], dm);
-    assert(adapted && adapted.exercises.length >= 1, 'Daily adapter failed for ' + dm);
-  }
-}
-const w3dSource = fs.readFileSync('assets/www/js/engine/webgl-3d.js', 'utf8');
-assert(w3dSource.includes('PHYSIQUE_MORPHS') && w3dSource.includes('uMorphA'), 'Missing 3D GPU physique morphing');
-console.log('[PASS] v3.0.0 2-Bone 3D IK, 8-Plan Physique Morphing & Smart Program Engine verified');
+});
 
-console.log('=== ALL QA CHECKS PASSED ===');
+test('every button has an action', () => {
+  const dir = path.join(WWW, 'js/ui'), src = fs.readdirSync(dir).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n') + read('assets/www/index.html');
+  const used = new Set([...src.matchAll(/data-do="([A-Za-z]+)"/g)].map(m => m[1]));
+  const has = a => new RegExp('[\\s{,]' + a + ': |App\\.actions\\.' + a + ' = ').test(src);
+  assert(used.size > 60);
+  assert.deepStrictEqual([...used].filter(a => !has(a)), []);
+});
+
+test('exercises: complete, with a movement and pictures', () => {
+  assert(Data.EXERCISES.length >= 75);
+  Data.EXERCISES.forEach(e => {
+    assert(Motion.MOVES[e.move], e.id + ' has no movement');
+    assert(e.cues.length && e.bad && e.fix && e.breath, e.id + ' lacks coaching');
+    e.primary.concat(e.secondary).forEach(m => assert(Data.MUSCLES[m], e.id + ' names muscle ' + m));
+    assert(Data.LOADS[e.load], e.id);
+    ['m', 'f'].forEach(s => assert(fs.existsSync(path.join(WWW, 'img/moves', s + '-' + e.move + '.webp')), 'no picture for ' + e.move + ', run tools/figure/stills.js'));
+  });
+});
+
+test('movements: joints stay finite through the whole rep', () => {
+  Object.keys(Motion.MOVES).forEach(k => { for (let p = 0; p <= 1; p += 0.25) assert(!/null|NaN/.test(JSON.stringify(Motion.MOVES[k].pose(p))), k + ' at ' + p); });
+});
+
+test('plans: fit the days, the time and the equipment', () => {
+  let plans = 0;
+  for (const goal of Object.keys(Coach.GOALS)) for (const g of Object.keys(Data.GEAR_PRESETS)) for (const d of [2, 3, 4, 5, 6]) for (const experience of ['beginner', 'advanced']) for (const sessionMinutes of [30, 60, 90]) {
+    const gear = Data.GEAR_PRESETS[g].items, at = [goal, g, d, experience, sessionMinutes].join(' ');
+    const p = Coach.normalizeProfile({ goal, experience, gear, sessionMinutes, weekdays: [1, 2, 3, 4, 5, 6].slice(0, d) }), plan = Coach.buildProgram(p, NOW);
+    assert.strictEqual(plan.days.length, d, at); plans++;
+    plan.days.forEach(day => {
+      assert(day.exercises.length >= 2, at + ' has an empty day');
+      assert.strictEqual(new Set(day.exercises.map(e => e.exerciseId)).size, day.exercises.length, at + ' repeats a lift');
+      assert(Coach.minutes(day.exercises) <= sessionMinutes + 12, at + ' runs ' + Coach.minutes(day.exercises) + ' minutes');
+      day.exercises.forEach(e => { assert(Data.has(MAP[e.exerciseId], gear), at + ' uses ' + e.exerciseId); assert(e.sets > 0 && e.repRange[0] <= e.repRange[1]); });
+    });
+  }
+  assert(plans > 500);
+});
+
+test('planner: a missed or moved day never loses a session', () => {
+  const s = DB.normalizeState({ profile: { weekdays: [1, 3, 5], goal: 'muscle' } }); // NOW is a Wednesday
+  s.profile = Coach.normalizeProfile(s.profile); s.program = Coach.buildProgram(s.profile, NOW - 30 * DAY);
+  assert.deepStrictEqual(Coach.schedule(s, NOW, 14, NOW).filter(r => r.dayIndex != null).map(r => r.dayIndex).slice(0, 4), [0, 1, 2, 0]);
+  s.calendar[Coach.dayKey(NOW)] = false; s.calendar[Coach.dayKey(NOW + DAY)] = true;
+  const rows = Coach.schedule(s, NOW, 14, NOW);
+  assert.strictEqual(rows[0].dayIndex, null); assert.strictEqual(rows[1].dayIndex, 0);
+});
+
+// Next target after a list of past sessions: [weight, reps, reps in reserve, easy week]
+function after(sessions, extra) {
+  const s = DB.normalizeState({ profile: { goal: 'muscle' } }); s._now = NOW;
+  s.sessions = sessions.map((x, i) => ({ completedAt: NOW - (sessions.length - i) * 4 * DAY, exercises: [{ exerciseId: 'barbell_bench', light: !!x[3], sets: [1, 2, 3].map(() => ({ weight: x[0], reps: x[1], rir: x[2] == null ? 2 : x[2], done: true })) }] }));
+  return Coach.target(s, Object.assign({ exerciseId: 'barbell_bench', sets: 3, repRange: [6, 10] }, extra));
+}
+const is = (t, w, r, why) => assert.deepStrictEqual([t.weight, t.reps], [w, r], why);
+
+test('weights: add reps, then weight, and never spiral down', () => {
+  is(after([[60, 8]]), 60, 9);
+  is(after([[60, 10]]), 62.5, 6);
+  is(after([[60, 9], [60, 10], [62.5, 6], [62.5, 7]]), 62.5, 8, 'going heavier is not a stall');
+  assert.strictEqual(after([[60, 7], [60, 7], [60, 7], [60, 7]]).tag, 'Reset');
+  is(after([[60, 7], [60, 7], [60, 7], [60, 7], [55, 8]]), 55, 9, 'one reset, then build');
+  is(after([[60, 8], [50, 8, 4, true]]), 60, 9, 'easy weeks do not lower the next weight');
+  const easy = after([[60, 8]], { lighter: 0.85 }); assert(easy.weight < 60 && easy.tag === 'Easy week');
+});
+
+test('food: energy matches the nutrients, and search finds local words', () => {
+  assert(Food.FOODS.length >= 200);
+  Food.FOODS.forEach(f => {
+    const p = f.per, e = 4 * p.p + 4 * p.c + 9 * p.f;
+    assert(f.portions.length && f.portions.every(x => x.g > 0), f.name);
+    if (!/beer|wine/i.test(f.name)) assert(Math.abs(e - p.kcal) <= Math.max(25, p.kcal * 0.25), f.name + ': ' + p.kcal + ' kcal, nutrients say ' + Math.round(e));
+  });
+  [['kanin', /rice/i], ['adobo', /adobo/i], ['egg', /egg/i], ['bangus', /milkfish|bangus/i], ['chicken', /chicken/i]].forEach(q => assert(q[1].test((Food.search(q[0], [])[0] || {}).name), q[0]));
+  assert.strictEqual(Food.search('zzzz', []).length, 0);
+});
+
+test('food targets: never an extreme deficit, and no fat loss target under 18', () => {
+  [[45, 'female', 30], [120, 'male', 40], [65, 'male', 15]].forEach(([weightKg, sex, age]) => {
+    const s = DB.normalizeState({ profile: { weightKg, sex, age, heightCm: 165 } }); s.foodPrefs.aim = 'lose';
+    const t = Food.targets(s, NOW);
+    assert(t.kcal >= t.burn * (age < 18 ? 0.98 : 0.78), JSON.stringify(t));
+  });
+});
+
+test('body check: small differences are called no change', () => {
+  const c = (at, k) => ({ at, weightKg: 70, shots: { front: { m: { shoulders: 0.26 * k, waist: 0.16, hips: 0.2 } } } });
+  const ctx = { heightCm: 170, weightA: 70, weightB: 70, sessions: 4, planned: 3, gains: [], aim: 'keep' };
+  let r = Body.review(c(NOW - 7 * DAY, 1), c(NOW, 1.02), ctx); assert(!r.rows.some(x => x.real)); assert(/too early/i.test(r.title));
+  r = Body.review(c(NOW - 56 * DAY, 1), c(NOW, 1.08), ctx); assert.strictEqual(r.title, 'Wider shoulders');
+  assert(!Body.guide(null, 'front', 0.5).ok);
+});
+
+test('saved data: earlier versions open, broken backups are repaired, samples are never saved', () => {
+  const old = DB.normalizeState({ onboarded: true, profile: { discipline: 'powerbuilding', equipment: 'gym', daysPerWeek: 4, weightKg: 70 }, program: { discipline: 'powerbuilding', days: [{ title: 'Upper', exercises: [{ exerciseId: 'barbell_bench', sets: 4, repRange: [5, 8], rest: 150 }, { exerciseId: 'gone' }] }] }, sessions: [{ id: 'a', completedAt: NOW - DAY, title: 'Upper', completedSets: 1, exercises: [{ exerciseId: 'barbell_bench', sets: [{ weight: 60, reps: 8, rir: '1-2', done: true }] }] }] });
+  old._now = NOW; Coach.upgradeProgram(old, NOW);
+  assert.deepStrictEqual(old.program.days[0].exercises.map(e => e.exerciseId), ['barbell_bench']); assert.strictEqual(old.sessions.length, 1);
+  assert(Coach.target(old, old.program.days[0].exercises[0]).weight >= 60);
+  assert(Array.isArray(DB.normalizeState({ sessions: 'x', food: [] }).sessions));
+  const s = Sample.buildSampleState(DB.DEFAULT_STATE, NOW);
+  assert(s.isSample && s.sessions.length > 40 && s.checks.length === 2); assert.strictEqual(DB.saveState(s), undefined);
+  s.sessions.forEach(x => x.exercises.forEach(e => assert(e.sets.every(q => q.reps > 0 && isFinite(q.weight)))));
+  assert(Coach.schedule(s, NOW, 1, NOW)[0].dayIndex != null, 'the sample should have a session today');
+});
+
+test('version numbers agree', () => {
+  const v = JSON.parse(read('version.json'));
+  assert.deepStrictEqual(JSON.parse(read('assets/www/version.json')), v);
+  assert(read('android/AndroidManifest.xml').includes('versionName="' + v.version + '"'));
+});
+
+if (!process.exitCode) console.log('\nAll ' + n + ' checks passed');

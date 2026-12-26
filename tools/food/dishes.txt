@@ -1,0 +1,63 @@
+# name | other words | serving label | cooked ingredients for one serving (code*grams, + separated)
+[Filipino dishes]
+Chicken adobo|adobong manok|1 serving|05094*130+04669*8+16123*16+02053*15+19335*3
+Pork adobo|adobong baboy|1 serving|10071*130+04669*8+16123*16+02053*15+19335*3
+Sinigang na baboy|pork sour soup|1 bowl|10071*100+11430*40+11504*40+11529*40+11053*30+06179*9
+Sinigang na hipon|shrimp sour soup|1 bowl|15151*90+11430*40+11504*40+11529*40+11053*30+06179*9
+Tinolang manok|chicken ginger soup tinola|1 bowl|05098*100+11150*100+11458*30+06179*9+04669*5
+Nilagang baka|beef soup bulalo|1 bowl|23092*100+11367*70+11110*70+06179*9
+Kare-kare|peanut stew oxtail|1 serving|13228*110+16098*32+11210*50+11053*40+04669*5+06179*5
+Lechon kawali|crispy pork belly|1 serving|LK*100
+Sisig|pork sizzling|1 serving|10071*110+04669*8+04025*14+11282*30
+Bicol express|pork coconut chili|1 serving|10071*100+12118*80+04669*5+06179*6
+Menudo|pork liver tomato|1 serving|10071*80+10111*25+11367*50+11124*25+11529*40+04669*7
+Kaldereta|beef tomato stew|1 serving|23092*100+11367*50+11124*30+10111*15+11529*50+04669*10
+Giniling|ground pork picadillo|1 serving|23575*90+11367*40+11124*25+11305*20+04669*5
+Pinakbet|vegetable shrimp paste|1 serving|11210*50+11025*40+11644*70+11279*40+11053*30+10071*25+04669*7+06179*6
+Laing|taro leaves coconut|1 serving|11879*120+12118*90+10071*25+06179*6
+Ginisang monggo|mung bean stew munggo|1 bowl|16081*200+10071*30+11458*30+04669*7+06179*6
+Ginisang ampalaya|bitter gourd egg|1 serving|11025*120+01132*50+04669*7
+Tortang talong|eggplant omelette|1 piece|11210*100+01123*50+04669*10
+Chopsuey|mixed vegetables|1 serving|11110*70+11124*30+11136*50+05098*40+04669*8+16123*8
+Bistek Tagalog|beef steak onion|1 serving|23092*110+11282*50+16123*20+04669*10
+Longganisa|sausage breakfast|2 pieces|07064*80+19335*5
+Tapa|beef cured breakfast|1 serving|23092*85+04669*7+16123*10+19335*4
+Tocino|sweet cured pork|1 serving|10071*85+19335*14+04669*7
+Daing na bangus|fried milkfish|Half fish|15202*120+04669*10
+Pritong galunggong|fried mackerel scad|2 pieces|15201*100+04669*10
+Lumpiang shanghai|spring roll pork|5 pieces|23575*50+LW*35+04669*12
+Pancit bihon|rice noodles|1 plate|20134*180+05098*35+11110*40+11124*20+04669*10+16123*10
+Pancit canton, cooked fresh|egg noodles|1 plate|20110*180+05098*30+10071*20+11110*40+11124*20+04669*12+16123*10
+Filipino spaghetti|sweet spaghetti|1 plate|20121*180+11529*80+07950*35+23575*30+19335*12+01009*12+04669*5
+Palabok|rice noodles shrimp|1 plate|20134*200+15151*35+01129*25+19041*8+04669*10+06179*6
+Arroz caldo|rice porridge chicken lugaw|1 bowl|20045*150+05098*60+01129*25+04669*5+06179*8
+Champorado|chocolate rice porridge|1 bowl|20055*180+19335*20+COCOA*10+01153*30
+Garlic fried rice|sinangag|1 cup|20045*158+04669*8
+Tapsilog|tapa garlic rice egg|1 plate|23092*85+04669*20+16123*10+19335*4+20045*200+01128*46
+Longsilog|longganisa garlic rice egg|1 plate|07064*80+19335*5+20045*200+04669*10+01128*46
+Tocilog|tocino garlic rice egg|1 plate|10071*85+19335*14+04669*17+20045*200+01128*46
+Banana cue|saba sugar|1 stick|PLANT*130+19335*20+04669*10
+Turon|banana roll|1 piece|PLANT*70+LW*15+19335*12+04669*8
+Halo-halo|shaved ice dessert|1 glass|01153*80+16033*30+09040*40+19335*20+19095*40+20055*20
+Leche flan|custard|1 slice|01095*40+EGGY*20+01153*25+19335*8
+Bibingka|rice cake|1 piece|RICEF*50+12118*40+19335*18+01123*15+01001*7
+Taho|soy pudding syrup|1 cup|16162*200+19334*25+TAP*8
+[Asian and everyday meals]
+Chicken curry|curry|1 serving|05098*110+12118*70+11367*50+11124*30+04669*7
+Beef and broccoli|stir fry|1 serving|23092*100+11091*120+04669*10+16123*16+19335*3
+Sweet and sour pork||1 serving|10071*100+FLOUR*20+04669*15+19335*18+09266*30+11935*20
+Teriyaki chicken|japanese|1 serving|05098*130+16123*16+19335*12+04669*5
+Bibimbap|korean rice bowl|1 bowl|20045*210+23575*60+01128*46+11458*50+11124*30+04669*8
+Kimbap|korean rice roll gimbap|1 roll|20045*170+01132*30+07029*25+11124*20+11205*20+04669*5
+Chicken shawarma wrap|kebab|1 wrap|18450*60+05098*90+04025*20+11205*20+11529*20
+Shawarma rice||1 plate|20045*220+05098*100+04025*25+11205*30+04669*5
+Chicken rice bowl|meal prep|1 bowl|20045*180+05064*140+11091*80+04669*5
+Tuna sandwich||1 sandwich|18069*50+15121*70+04025*15+11253*10
+Ham and cheese sandwich||1 sandwich|18069*50+07029*42+01042*21+04025*7
+Peanut butter sandwich||1 sandwich|18069*50+16098*32
+Milk tea with pearls|bubble tea boba|1 cup, 500 ml|01077*150+19335*32+TAP*30
+Iced coffee with milk and sugar|latte|1 cup|01077*200+19335*12
+Protein shake with milk|whey|1 shake|01077*244+14066*32
+Chicken salad||1 bowl|11253*80+05064*120+11529*60+11205*50+04053*13.5
+Carbonara, cream sauce|pasta|1 plate|20121*200+CREAM*60+10862*20+01009*15
+Overnight oats||1 jar|20038*50+01077*150+09040*60+19296*10

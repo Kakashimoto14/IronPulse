@@ -1,0 +1,70 @@
+(function (root) {
+  'use strict';
+  var App = root.App, Coach = root.IronPulseCoach, DB = root.IronPulseDB, Up = root.IronPulseUpdater, B = root.IronPulseBridge, esc = App.esc, page = null;
+
+  function row(title, text, act, right) { return '<li><button type="button" class="row" style="min-height:60px" data-do="' + act + '"><div class="grow"><h3>' + title + '</h3>' + (text ? '<p>' + text + '</p>' : '') + '</div>' + (right || App.icon('chev')) + '</button></li>'; }
+  function mb(n) { return Math.round(n / 104857.6) / 10 + ' MB'; }
+  function seg(label, act, now, rows) { return '<div style="padding:12px 0"><h3 style="margin-bottom:10px">' + label + '</h3><div class="seg" role="group" aria-label="' + label + '">' + rows.map(function (r) { return '<button type="button" aria-pressed="' + (r[0] === now) + '" class="' + (r[0] === now ? 'on' : '') + '" data-do="' + act + '" data-arg="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div></div>'; }
+
+  function update() {
+    var s = Up.getStatus(), l = s.latest, h = '<p class="dim">You have version ' + esc(s.currentVersion) + '.</p>';
+    if (s.downloading) return h + '<div class="meter" style="margin:14px 0 8px"><i style="width:' + s.downloadPct + '%"></i></div><p class="dim small num">' + mb(s.downloadedBytes) + (s.totalBytes ? ' of ' + mb(s.totalBytes) : '') + '</p>';
+    if (s.downloadedReady) return h + '<p style="margin:10px 0 14px">' + (s.permissionNeeded ? 'Android needs your permission to install updates from IronPulse. Allow it, then come back here.' : 'Downloaded. Android will ask you to confirm.') + '</p><button type="button" class="btn" data-do="upInstall">Install update</button>';
+    if (s.state === 'update_available' && l) return h + '<h3 style="margin:14px 0 6px">' + esc(l.tag) + ' is out</h3><p class="dim small" style="white-space:pre-line;max-height:180px;overflow:auto">' + esc(l.notes.replace(/[#*`]/g, '')) + '</p>' + (s.signingMismatch ? '<p style="margin:12px 0">This update was signed with a different key, so Android cannot install it over this one. Save a backup, uninstall IronPulse, install the new version, then restore. Body photos cannot be moved.</p><button type="button" class="btn alt" data-do="upPage">Open the download page</button>' : (s.error ? '<p class="hot small" style="margin-top:10px">' + esc(s.error) + '</p>' : '') + '<button type="button" class="btn" style="margin-top:14px" data-do="upGet">Download' + (l.apkSize ? ', ' + mb(l.apkSize) : '') + '</button>');
+    return h + '<p class="dim small" style="margin:6px 0 4px">' + (s.checking ? 'Checking' : s.state === 'up_to_date' ? 'That is the newest one.' : s.state === 'offline' || s.state === 'error' ? 'Could not check. Are you online?' : s.state === 'no_release' ? 'No releases yet.' : '') + '</p><button type="button" class="link" data-do="upCheck">Check for updates</button>';
+  }
+  function open() {
+    page = App.open({ label: 'Settings', html: function () {
+      var s = App.state, p = s.profile, g = Coach.GOALS[Coach.normalizeProfile(p).goal];
+      return App.bar('Settings') + '<div class="scroll"><div class="pad"><ul class="rows">' + row('Change my plan', g.name + ', ' + App.plural(s.program ? s.program.days.length : p.daysPerWeek, 'day') + ' a week', 'setup') + row('You', (p.name ? esc(p.name) + ', ' : '') + p.age + ', ' + p.heightCm + ' cm, ' + App.w(p.weightKg) + ' ' + App.unit(), 'you') + '</ul>' +
+        seg('Units', 'setUnit', App.unit(), [['kg', 'Kilograms'], ['lb', 'Pounds']]) + seg('Sounds', 'setSound', s.sounds ? 'on' : 'off', [['on', 'On'], ['off', 'Off']]) + seg('Recovery', 'setShift', p.recoveryMode === 'shift' ? 'shift' : 'standard', [['standard', 'Normal nights'], ['shift', 'Night shifts']]) + '</div>' +
+        '<section class="block"><h2>Your data</h2><p class="dim" style="margin-bottom:8px">Everything is stored on this phone. There is no account and no tracking. If you use Android’s own backup, your Google account keeps a copy too, without body photos.</p><ul class="rows">' + row('Save a backup', 'Training, food and settings. Body photos are left out.', 'backup') + row('Restore a backup', 'Replaces what is here now', 'restore') + row('Delete everything', 'Including body photos', 'wipe') + '</ul></section>' +
+        '<section class="block"><h2>Updates</h2><div id="up">' + update() + '</div></section>' +
+        '<section class="block"><h2>About</h2><p class="dim">IronPulse gives general training guidance for healthy people. It is not medical advice. Stop if something hurts, and ask a doctor before you start if you have a condition, an injury or are pregnant.</p><ul class="rows" style="margin-top:10px">' + row('Credits and licences', '', 'credits') + '</ul></section></div>'; },
+      close: function () { page = null; } });
+  }
+  Up.subscribe(function () { var e = document.getElementById('up'); if (e) e.innerHTML = update(); });
+  function redo() { App.save(); if (page) page.draw(); App.refresh(); }
+
+  Object.assign(App.actions, {
+    settings: open, upCheck: function () { Up.checkForUpdates(App.state.updateRepo); }, upGet: Up.startDownload, upInstall: Up.retryInstall, upPage: Up.openReleasePage,
+    setUnit: function (u) { App.state.profile.unit = u; redo(); }, setSound: function (v) { App.state.sounds = v === 'on'; redo(); }, setShift: function (v) { App.state.profile.recoveryMode = v; redo(); },
+    you: function () {
+      var p = App.state.profile, sex = p.sex; function box(id, label, v, mode) { return '<label class="field"><span>' + label + '</span><input class="input num" type="number" inputmode="' + (mode || 'decimal') + '" id="' + id + '" value="' + v + '"></label>'; }
+      App.sheet('You', '<div class="stack"><label class="field"><span>First name (optional)</span><input class="input" id="yo-n" maxlength="24" value="' + esc(p.name) + '"></label><div class="grid3">' + box('yo-a', 'Age', p.age, 'numeric') + box('yo-h', 'Height, cm', p.heightCm) + box('yo-w', 'Weight, ' + App.unit(), App.w(p.weightKg)) + '</div><div class="seg" role="group" aria-label="Body type for the figure and formulas"><button type="button" data-do="yoSex" data-arg="male" class="' + (sex !== 'female' ? 'on' : '') + '">Male</button><button type="button" data-do="yoSex" data-arg="female" class="' + (sex === 'female' ? 'on' : '') + '">Female</button></div><button type="button" class="btn" data-do="yoSave">Save</button></div>');
+      App.actions.yoSex = function (v, b) { sex = v; b.parentNode.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); };
+      App.actions.yoSave = function () { var g = function (i) { return document.getElementById(i).value; }; p.name = g('yo-n').trim(); p.sex = sex; p.age = Math.round(App.num(g('yo-a'), 13, 90, p.age)); p.heightCm = App.num(g('yo-h'), 120, 230, p.heightCm); var w = App.num(g('yo-w'), 25, 700, App.w(p.weightKg)); if (w !== App.w(p.weightKg)) App.logWeight(Math.min(300, Math.max(25, App.kg(w)))); App.closeSheet(); redo(); };
+    },
+    backup: function () {
+      if (App.state.isSample) return App.toast('This is sample data');
+      var name = 'ironpulse-' + App.day() + '.json', json = DB.Native.exportBackup(App.state, name); if (B && B.saveBackup) return;
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1e4);
+    },
+    restore: function () {
+      if (App.state.isSample) return App.toast('Start your own plan first');
+      App.sheet('Restore a backup', '<div class="stack"><button type="button" class="btn" data-do="resFile">Choose the backup file</button><label class="field"><span>Or paste the backup text</span><textarea class="input" id="res-t" rows="4" autocomplete="off" spellcheck="false"></textarea></label><button type="button" class="btn alt" data-do="resText">Restore from text</button></div>');
+      App.actions.resFile = function () { var i = document.createElement('input'); i.type = 'file'; i.accept = '.json,.txt,application/json,text/plain'; i.onchange = function () { if (!i.files[0]) return; var r = new FileReader(); r.onload = function () { take(String(r.result)); }; r.readAsText(i.files[0]); }; i.click(); };
+      App.actions.resText = function () { take(document.getElementById('res-t').value); };
+    },
+    wipe: function () {
+      if (App.state.isSample) return App.actions.leaveSample();
+      App.confirm('Delete everything?', 'Your plan, sessions, food log and body photos are removed from this phone. This cannot be undone.', 'Delete everything', function () {
+        App.state.checks.forEach(function (c) { Object.keys(c.shots).forEach(function (v) { DB.Photos.remove(c.shots[v].photo); }); });
+        App.state = DB.normalizeState({}); App.save(); App.back(true); App.boot();
+      });
+    },
+    credits: function () {
+      App.open({ label: 'Credits and licences', html: function () { return App.bar('Credits and licences') + '<div class="scroll pad"><div class="stack" style="font-size:16px"><h3>3D figure</h3><p class="dim">Built from the MakeHuman base mesh and rig, released under CC0. Poses, muscles and movements are IronPulse’s own.</p><h3>Food data</h3><p class="dim">U.S. Department of Agriculture, Agricultural Research Service, National Nutrient Database for Standard Reference. Public domain. Values for cooked dishes are IronPulse’s estimates from typical recipes.</p><h3>Body outline</h3><p class="dim">MediaPipe by Google, Apache License 2.0. It runs on this phone. Pictures are not sent anywhere.</p><h3>Typeface</h3><p class="dim">Archivo by Omnibus-Type, SIL Open Font License 1.1.</p><h3>IronPulse</h3><p class="dim">Made by Aaron Obsanga.</p></div></div>'; } });
+    }
+  });
+  function take(text) {
+    var o = null; try { o = JSON.parse(text); } catch (e) { /* handled below */ }
+    if (!o || typeof o !== 'object' || !o.profile || !Array.isArray(o.sessions)) return App.toast('That is not an IronPulse backup');
+    App.confirm('Replace what is here now?', 'The backup has ' + App.plural(o.sessions.length, 'session') + '. This phone has ' + App.plural(App.state.sessions.length, 'session') + '.', 'Replace', function () {
+      var mine = {}; App.state.checks.forEach(function (c) { mine[c.id] = 1; }); o = DB.normalizeState(o); o.onboarded = !!o.program;
+      // Photos are never in a backup, so a check only comes back if its photos are still on this phone
+      o.checks = App.state.checks.concat(o.checks.filter(function (c) { return !mine[c.id]; }).map(function (c) { return c; })).sort(function (a, b) { return a.at - b.at; });
+      App.state = o; App.back(true); App.boot(); App.save(); if (o.onboarded) App.toast('Backup restored');
+    });
+  }
+})(window);

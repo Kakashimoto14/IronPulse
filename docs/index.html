@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IronPulse — Offline Anatomical Strength Tutor &amp; Workout Tracker APK</title>
-  <meta name="description" content="IronPulse is a 100% offline Android workout tracker and 60 FPS animated Male &amp; Female anatomical strength tutor built for Strength, Mass Gain, Aesthetics, Arm Wrestling, Calisthenics, Combat, and Powerbuilding." />
-  <meta name="keywords" content="offline workout tracker apk, anatomical muscle workout guide, arm wrestling training app, calisthenics progressive overload, strength training tracker android, IronPulse" />
-  <meta property="og:title" content="IronPulse — Anatomical Strength Tutor &amp; Offline APK" />
-  <meta property="og:description" content="60 FPS animated Male &amp; Female anatomical tutor, live muscle fatigue heatmap, double-progression engine, and 8 research-backed disciplines. Zero subscriptions." />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#000000" />
+  <title>IronPulse: train like it matters</title>
+  <meta name="description" content="A training app for Android. A plan that adapts, 75 exercises in 3D, a food log and guided body checks. No account, and your data stays on your phone." />
+  <meta property="og:title" content="IronPulse: train like it matters" />
+  <meta property="og:description" content="A plan that adapts, a coach that shows you every rep, and proof that it is working." />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://github.com/Kakashimoto14/IronPulse" />
+  <link rel="icon" href="app/img/logo.svg" type="image/svg+xml" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -17,38 +17,200 @@
     "name": "IronPulse",
     "operatingSystem": "Android 8.0+",
     "applicationCategory": "HealthApplication",
-    "softwareVersion": "1.0.0",
     "url": "https://github.com/Kakashimoto14/IronPulse",
-    "author": { "@type": "Person", "name": "Yuleen Aaron M. Obsanga (Kakashimoto14)" },
+    "author": { "@type": "Person", "name": "Aaron Obsanga", "url": "https://kashimoto.xyz" },
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
   <style>
-    :root { --bg:#0B0C0E; --plate:#15171A; --line:#2B2F36; --chalk:#F4F4F2; --slate:#8E95A0; --red:#E11D2E; }
-    * { box-sizing:border-box; margin:0; padding:0; }
-    body { background:var(--bg); color:var(--chalk); font-family:system-ui,-apple-system,sans-serif; line-height:1.5; padding:32px 20px; }
-    .wrap { max-width:860px; margin:0 auto; }
-    .tag { display:inline-block; border:1px solid var(--red); color:var(--red); font-size:12px; font-weight:700; letter-spacing:.14em; padding:4px 10px; text-transform:uppercase; }
-    h1 { font-size:clamp(36px,7vw,60px); letter-spacing:-.02em; text-transform:uppercase; margin:16px 0 12px; line-height:1; }
-    p.lead { color:var(--slate); font-size:18px; max-width:640px; }
-    .cta { display:inline-block; margin-top:24px; background:var(--red); color:#fff; text-decoration:none; font-weight:800; letter-spacing:.08em; text-transform:uppercase; padding:14px 26px; }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; margin-top:40px; }
-    .card { background:var(--plate); border:1px solid var(--line); padding:20px; }
-    .card h3 { text-transform:uppercase; letter-spacing:.06em; font-size:15px; margin-bottom:8px; color:var(--chalk); }
-    .card p { color:var(--slate); font-size:14px; }
+    @font-face { font-family: 'Archivo'; src: url('app/fonts/archivo-latin.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
+    :root { --ink: #f3f1ec; --dim: #a39f98; --line: #2c2a28; --lift: #1c1b1a; --red: #df1b10; }
+    * { box-sizing: border-box; margin: 0; }
+    html { scroll-behavior: smooth; }
+    body { background: #000; color: var(--ink); font: 400 18px/1.55 'Archivo', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-underline-offset: 4px; }
+    :focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+    img { display: block; max-width: 100%; height: auto; }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px; }
+    h1, h2 { font-weight: 800; font-stretch: 125%; letter-spacing: -0.03em; line-height: 1; text-wrap: balance; }
+    h1 { font-size: clamp(44px, 7.4vw, 104px); }
+    h2 { font-size: clamp(34px, 4.6vw, 60px); }
+    p { text-wrap: pretty; }
+    .dim { color: var(--dim); }
+
+    header { position: absolute; inset: 0 0 auto; z-index: 2; }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 76px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 750; font-stretch: 125%; font-size: 19px; text-decoration: none; }
+    .brand img { width: 34px; }
+    header nav a { display: inline-block; padding: 12px 0; font-size: 16px; }
+
+    .hero { position: relative; min-height: min(100svh, 900px); display: flex; align-items: flex-end; overflow: hidden; }
+    .hero > img { position: absolute; right: max(-60px, calc(50% - 660px)); top: 0; height: 100%; width: auto; max-width: none; }
+    .hero::after { content: ''; position: absolute; inset: 55% 0 0; background: linear-gradient(transparent, #000); }
+    .hero .wrap { position: relative; z-index: 1; width: 100%; padding-bottom: 64px; }
+    .hero h1 { max-width: 7.6em; }
+    .hero p { max-width: 34ch; margin: 22px 0 30px; font-size: 21px; color: #cbc7c0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn { display: inline-flex; align-items: center; min-height: 58px; padding: 0 28px; border-radius: 6px; font-weight: 700; font-stretch: 108%; text-decoration: none; background: var(--lift); }
+    .btn:hover { background: var(--line); }
+    .btn.main { background: var(--red); color: #fff; }
+    .btn.main:hover { background: #b9130b; }
+    .fine { margin-top: 18px; font-size: 15px; color: var(--dim); }
+
+    section.part { padding: clamp(88px, 13vw, 168px) 0; }
+    .part .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px 88px; align-items: center; }
+    .part p { margin-top: 22px; max-width: 44ch; color: var(--dim); font-size: 20px; }
+    .part.flip .copy { order: 2; }
+    .shots { display: flex; justify-content: center; gap: 20px; }
+    .shots img { width: min(50%, 290px); border-radius: 26px; border: 1px solid var(--line); }
+    .shots img:only-child { width: min(84%, 320px); }
+    .shots img + img { margin-top: 64px; margin-bottom: -64px; }
+
+    .try .wrap { grid-template-columns: minmax(0, 1fr) 390px; }
+    .phone { width: 390px; height: 800px; border: 1px solid var(--line); border-radius: 36px; overflow: hidden; background: #000; }
+    .phone iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+    dl { display: grid; grid-template-columns: 240px minmax(0, 1fr); margin-top: 40px; }
+    dt, dd { padding: 20px 0; border-top: 1px solid var(--line); margin: 0; }
+    dt { font-weight: 700; }
+    dd { color: var(--dim); }
+    footer { border-top: 1px solid var(--line); }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 32px; padding-top: 32px; padding-bottom: 48px; font-size: 16px; color: var(--dim); }
+
+    @media (max-width: 900px) {
+      .hero > img { height: auto; width: 128%; right: -14%; top: 48px; }
+      .hero { min-height: min(100svh, 820px); }
+      .hero::after { inset: 38% 0 0; background: linear-gradient(transparent, #000 60%); }
+      .hero .wrap { padding-bottom: 32px; }
+      .part .wrap { grid-template-columns: minmax(0, 1fr); }
+      .part.flip .copy { order: 0; }
+      .try { display: none; }
+      dl { grid-template-columns: minmax(0, 1fr); }
+      dt { padding-bottom: 0; }
+      dd { border-top: 0; padding-top: 4px; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <span class="tag">Android APK • 100% Offline • Zero Subscriptions</span>
-    <h1>IronPulse</h1>
-    <p class="lead">Tactile strength instrument, 60 FPS animated Male &amp; Female anatomical movement tutor, and evidence-based workout planner covering 8 disciplines including Arm Wrestling and Combat Conditioning.</p>
-    <a class="cta" href="https://github.com/Kakashimoto14/IronPulse/releases">Download Latest APK</a>
-    <div class="grid">
-      <div class="card"><h3>Animated Male &amp; Female Tutor</h3><p>Sculpted real-time biomechanical kinematics with dynamic primary, secondary, and stabilizer muscle activation.</p></div>
-      <div class="card"><h3>8 Research-Backed Disciplines</h3><p>Strength, Mass Gain, Aesthetics, Arm Wrestling, Calisthenics, Athletic Power, Combat/Boxing, and Powerbuilding.</p></div>
-      <div class="card"><h3>Double Progression &amp; RIR</h3><p>Auto-calculated load jumps, Epley 1RM tracking, warm-up ramps, and 48–72h muscle fatigue decay heatmaps.</p></div>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="./"><img src="app/img/logo.svg" width="34" height="34" alt="" />IronPulse</a>
+      <nav><a href="https://github.com/Kakashimoto14/IronPulse">Source code</a></nav>
     </div>
-  </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <img src="img/hero.webp" width="1200" height="1200" alt="" />
+      <div class="wrap">
+        <h1>Train like it matters.</h1>
+        <p>A plan that adapts, a coach that shows you every rep, and proof that it is working.</p>
+        <div class="actions">
+          <a class="btn main" href="https://github.com/Kakashimoto14/IronPulse/releases/latest">Download for Android</a>
+          <a class="btn" href="app/#sample">Try it in the browser</a>
+        </div>
+        <div class="fine">Free. No account. Android 8 or newer.</div>
+      </div>
+    </div>
+
+    <section class="part">
+      <div class="wrap">
+        <div class="copy">
+          <h2>Miss a day. Lose nothing.</h2>
+          <p>Your sessions wait in line, so moving a day never skips one. Short on time, sore, or stuck in a hotel room? Say so, and today’s session is rebuilt around it.</p>
+        </div>
+        <div class="shots">
+          <img src="img/today.webp" width="780" height="1688" loading="lazy" alt="Today screen: Upper A, seven lifts, about 58 minutes, with a Start button" />
+          <img src="img/plan.webp" width="780" height="1688" loading="lazy" alt="Plan screen listing the coming sessions day by day" />
+        </div>
+      </div>
+    </section>
+
+    <section class="part flip">
+      <div class="wrap">
+        <div class="copy">
+          <h2>See the rep before you do it.</h2>
+          <p>75 exercises in 3D. Turn the figure, slow it down, and watch which muscles do the work. Each one comes with cues, the mistake to avoid and a swap for when the rack is taken.</p>
+        </div>
+        <div class="shots">
+          <img src="img/move.webp" width="780" height="1688" loading="lazy" alt="Deadlift page with the 3D figure and the working muscles in red" />
+          <img src="img/moves.webp" width="780" height="1688" loading="lazy" alt="Exercise library with the full figure to tap a muscle on" />
+        </div>
+      </div>
+    </section>
+
+    <section class="part">
+      <div class="wrap">
+        <div class="copy">
+          <h2>It knows what you lift next.</h2>
+          <p>Tick a set and say how many reps you had left. IronPulse sets the next weight, times your rest, and tells you why it picked that number.</p>
+        </div>
+        <div class="shots"><img src="img/session.webp" width="780" height="1688" loading="lazy" alt="Bench press sets with weights filled in and the rest timer running" /></div>
+      </div>
+    </section>
+
+    <section class="part flip">
+      <div class="wrap">
+        <div class="copy">
+          <h2>Proof, not guesswork.</h2>
+          <p>The camera guides you into the same pose each time and takes the photos itself. Weeks later, IronPulse lines them up, measures what changed and tells you what to do about it. The photos never leave your phone.</p>
+        </div>
+        <div class="shots">
+          <img src="img/compare.webp" width="780" height="1688" loading="lazy" alt="Two body checks lined up with a slider between them, shown on the 3D figure" />
+          <img src="img/review.webp" width="780" height="1688" loading="lazy" alt="Written review of what changed in 55 days" />
+        </div>
+      </div>
+    </section>
+
+    <section class="part">
+      <div class="wrap">
+        <div class="copy">
+          <h2>Food, without the fuss.</h2>
+          <p>209 foods with no internet needed, adobo and sinigang included. Your calorie target starts as an estimate, then follows your own log and weight.</p>
+        </div>
+        <div class="shots"><img src="img/food.webp" width="780" height="1688" loading="lazy" alt="Food log with calories left and protein, carbs and fat for the day" /></div>
+      </div>
+    </section>
+
+    <section class="part try" id="try">
+      <div class="wrap">
+        <div class="copy">
+          <h2>Go on, tap around.</h2>
+          <p>This is the real app, filled with sample data.</p>
+        </div>
+        <div class="phone" id="phone"></div>
+      </div>
+    </section>
+
+    <section class="part">
+      <div class="wrap" style="display:block">
+        <h2>Under the hood.</h2>
+        <dl>
+          <dt>3D engine</dt><dd>Written in WebGL for this app: skeletal animation, soft shadows and per-muscle highlighting. No 3D library.</dd>
+          <dt>Body check</dt><dd>Pose detection (Google MediaPipe) and outline measuring run on the phone itself.</dd>
+          <dt>Your data</dt><dd>Stays on the phone. No account, no tracking. Save a backup file whenever you like.</dd>
+          <dt>Android</dt><dd>A small native shell with a home screen widget, vibration and in-app updates.</dd>
+        </dl>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Built by <a href="https://kashimoto.xyz">Aaron Obsanga</a></span>
+      <a href="https://github.com/Kakashimoto14/IronPulse/releases">All releases</a>
+      <span>General training guidance, not medical advice.</span>
+    </div>
+  </footer>
+
+  <script>
+    // Wide screens get the app itself, loaded when it is about to be seen. Phones open it full screen instead.
+    var phone = document.getElementById('phone');
+    if (matchMedia('(min-width: 901px)').matches) new IntersectionObserver(function (seen, me) {
+      if (!seen.some(function (e) { return e.isIntersecting; })) return;
+      me.disconnect();
+      var frame = document.createElement('iframe'); frame.src = 'app/#sample'; frame.title = 'IronPulse with sample data'; phone.appendChild(frame);
+    }, { rootMargin: '600px' }).observe(phone);
+  </script>
 </body>
 </html>

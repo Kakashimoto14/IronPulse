@@ -85,6 +85,9 @@ with open(out_path, "w", encoding="utf-8", newline="\n") as f:
     f.write(xml)
 PY
 
+# On-device body outline for Body check (downloaded once, pinned by checksum)
+bash scripts/fetch-vision.sh
+
 # Keep assets/www/version.json synchronized
 cp version.json assets/www/version.json
 
@@ -97,7 +100,8 @@ echo "[1/6] Generating R.java with aapt..."
 
 echo "[2/6] Compiling Java sources (Java 11 target)..."
 mapfile -t JAVA_FILES < <(find android/src "${GEN_DIR}" -name "*.java" | sort)
-javac --release 11 \
+# -parameters: d8 34 cannot read class files from JDK 21 without parameter names
+javac --release 11 -parameters \
   -classpath "${ANDROID_JAR}" \
   -d "${OBJ_DIR}" \
   "${JAVA_FILES[@]}"

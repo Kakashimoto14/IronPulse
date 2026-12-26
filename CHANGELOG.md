@@ -1,5 +1,17 @@
 # IronPulse Changelog
 
+## Unreleased
+A rebuild of the whole app. Saved plans, sessions and records from earlier versions carry over.
+
+- **New figure:** one smooth, faceless, anatomically shaped body (male and female) for the tutor and the 3D studio, with soft shadows and real equipment. Replaces the old block-built body and the studio photos.
+- **New design:** black, bone and one red, Archivo type, a new logo, icon and widget. Five tabs: Today, Plan, Moves, Food, Progress.
+- **Planner:** sessions are a queue, so moving or missing a day never skips one. Adjust today for time, energy, sore joints or other equipment. Edit, swap and reorder lifts. 75 exercises, five-week blocks, weekly balance per muscle group.
+- **Coach:** weight targets use the reps you had left and explain themselves. A stalled lift resets once and builds back up.
+- **Food log:** 209 foods offline, Filipino dishes included, your own foods, and a target that learns from your log.
+- **Body check:** guided front, side and back photos, side-by-side comparison and a written review. Photos stay in private storage on the phone.
+- **Backups** are saved as a file to a place you choose. Body photos are not included.
+- **Checks:** new logic checks, and every build is opened on an Android emulator.
+
 ## v3.2.0
 - **Photorealistic Dual-View Studio HD Explorer (`studio-bodymap.js`, `assets/www/img/studio-*.jpg`):** Embedded ultra-crisp Front & Back matte porcelain Male & Female studio figures directly inside the Today & Tutor Explorers with interactive 1-tap muscle selection and glowing recovery overlays, plus a 1-tap `Studio HD | 3D Orbit` toggle.
 - **Bare-Hand Open-Finger & Bare-Foot 3D Porcelain Meshes (`mesh-male.js`, `mesh-female.js`):** Re-sculpted Male (`27,784` tris) & Female (`21,700` tris) 3D models with bare sculpted hands with natural open fingers (no gloves), bare anatomical feet with sculpted heels/arches/toes (no sneakers), and smooth faceless porcelain proportions.

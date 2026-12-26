@@ -1,0 +1,160 @@
+# code | name | other words people type | portions (label=grams; first is the default)
+[Rice, bread, noodles]
+20045|White rice, cooked|kanin rice|1 cup=158;Half cup=79;1 rice scoop=120
+20037|Brown rice, cooked|kanin|1 cup=195;Half cup=98
+20055|Sticky rice, cooked|malagkit glutinous|1 cup=174
+18069|White bread|tasty loaf slice|1 slice=25
+18075|Whole wheat bread||1 slice=32
+18349|Bread roll|pandesal pan de sal dinner roll|1 roll=38
+18001|Bagel||1 bagel=105
+18239|Butter croissant||1 croissant=57
+20121|Pasta, cooked|spaghetti macaroni|1 cup=140
+20134|Rice noodles, cooked|bihon pho|1 cup=176
+20110|Egg noodles, cooked|canton mami|1 cup=160
+06583|Instant noodles, dry|ramen pancit canton lucky me cup|1 pack=80
+08121|Oatmeal, cooked with water|oats porridge|1 cup=234
+20038|Rolled oats, dry|oatmeal|Half cup=40
+08020|Corn flakes|cereal|1 cup=28
+08037|Granola|cereal muesli|Half cup=61
+18450|Flour tortilla|wrap|1 tortilla=45
+11168|Sweet corn, boiled|mais|1 ear=103;1 cup=149
+11367|Potato, boiled|patatas|1 medium=167
+11363|Potato, baked|patatas|1 medium=156
+11510|Sweet potato, boiled|kamote|1 medium=151
+19051|Rice cakes||1 cake=9
+18288|Pancakes|hotcake|1 pancake=38
+[Meat and poultry]
+05064|Chicken breast, no skin, roasted|manok|1 breast=172;100 g=100
+05098|Chicken thigh, no skin, roasted|manok|1 thigh=116
+05094|Chicken thigh with skin, roasted|manok|1 thigh=137
+05103|Chicken wing with skin, roasted|manok|1 wing=34
+05093|Chicken thigh, fried|fried chicken manok|1 thigh=62
+05059|Chicken breast, floured and fried|fried chicken manok|1 breast=196
+10027|Pork loin, lean, roasted|baboy lomo|3 pieces=85;1 chop=81
+10071|Pork shoulder, roasted|baboy kasim|1 cup=135;3 pieces=85
+10005|Pork belly, raw weight|liempo baboy samgyupsal|100 g=100;1 strip=60
+10862|Bacon, fried||1 slice=11.5
+07089|Italian sausage||1 link=83
+07045|Luncheon meat|spam maling|1 slice=42
+07029|Ham, sliced|hamon|1 slice=28
+07950|Hot dog sausage|hotdog frankfurter|1 piece=52
+10111|Pork liver, cooked|atay|3 slices=85
+23573|Ground beef patty, 80% lean|giniling burger baka|1 patty=85
+13228|Beef shank, lean, simmered|bulalo baka|3 pieces=85
+23092|Beef stew meat, cooked|baka|3 pieces=85
+13348|Corned beef, canned|carne norte|Half can=75;1 can=150
+23256|Beef steak, sirloin, grilled|baka|1 steak=170
+05333|Ground chicken, cooked|giniling manok|3 pieces=85
+[Fish and seafood]
+15262|Tilapia, cooked||1 fillet=87;1 whole fish=150
+15202|Milkfish, cooked|bangus|Half fish=120;1 slice=85
+15201|Mackerel, cooked|galunggong tanigue|1 fish=90;100 g=100
+15210|Salmon, cooked||1 fillet=154
+15121|Tuna in water, canned||1 can=165;Half can=80
+15088|Sardines in oil, canned|sardinas|1 can=92
+15089|Sardines in tomato sauce, canned|sardinas ligo|1 can=155;1 piece=38
+15151|Shrimp, cooked|hipon|4 large=22;1 cup=145
+15176|Squid, fried|pusit calamares|1 cup=110
+[Eggs, dairy, soy]
+01129|Egg, boiled|itlog|1 egg=50;2 eggs=100
+01128|Egg, fried|itlog sunny side up|1 egg=46;2 eggs=92
+01132|Scrambled eggs|itlog|2 eggs=122
+01124|Egg white|itlog|1 egg white=33
+01077|Whole milk|gatas|1 glass=244
+01079|Reduced fat milk, 2%|gatas|1 glass=244
+42290|Skim milk|gatas nonfat|1 glass=247
+16120|Soy milk||1 glass=243
+01102|Chocolate milk|chocolait|1 glass=250
+01256|Greek yogurt, plain, nonfat||1 cup=170
+01117|Yogurt, plain, low fat||1 cup=170
+01042|Cheese, American slice|keso|1 slice=21
+01009|Cheddar cheese|keso|1 slice=28
+01026|Mozzarella|keso|1 handful=28
+01016|Cottage cheese, low fat|kesong puti|Half cup=113
+14066|Whey protein powder|protein shake|1 scoop=32
+16129|Tofu, fried|tokwa|5 pieces=65;100 g=100
+16160|Tofu, firm|tokwa|1 block=122
+[Beans and nuts]
+16081|Mung beans, boiled|monggo munggo|1 cup=202
+16070|Lentils, boiled||1 cup=198
+16033|Kidney beans, boiled||1 cup=177
+16057|Chickpeas, boiled|garbanzos|1 cup=164
+16390|Peanuts, roasted|mani|1 handful=28
+12061|Almonds||1 handful=28
+12586|Cashews, roasted|kasoy|1 handful=28
+16098|Peanut butter||1 tablespoon=16;2 tablespoons=32
+[Fruit]
+09040|Banana|saging lakatan latundan|1 medium=118;1 small=90
+09176|Mango|mangga|1 fruit=207;1 cup=165
+09003|Apple|mansanas|1 medium=182
+09200|Orange|dalandan kahel|1 medium=131
+09266|Pineapple|pinya|1 cup=165
+09226|Papaya||1 cup=145
+09326|Watermelon|pakwan|1 slice=286;1 cup=152
+09132|Grapes|ubas|1 cup=151
+09037|Avocado|abukado|Half=100
+09139|Guava|bayabas|1 fruit=55
+09316|Strawberries||1 cup=152
+09050|Blueberries||1 cup=148
+09252|Pear|peras|1 medium=178
+09148|Kiwi||1 fruit=69
+09144|Jackfruit|langka|1 cup=165
+09422|Durian||1 cup=243
+[Vegetables]
+11091|Broccoli, boiled||1 cup=156
+11110|Cabbage, boiled|repolyo|1 cup=150
+11458|Spinach, boiled|kangkong|1 cup=180
+11210|Eggplant, boiled|talong|1 cup=99
+11279|Okra, boiled||8 pods=85
+11644|Squash, cooked|kalabasa|1 cup=205
+11124|Carrot, raw||1 medium=61
+11529|Tomato|kamatis|1 medium=123
+11205|Cucumber|pipino|Half=150
+11253|Lettuce||1 cup=36
+11053|Green beans, boiled|sitaw baguio beans|1 cup=125
+11025|Bitter gourd, boiled|ampalaya|1 cup=124
+11150|Chayote, boiled|sayote|1 cup=160
+11136|Cauliflower, boiled||1 cup=124
+11261|Mushrooms, cooked|kabute|1 cup=156
+11305|Green peas, boiled|gisantes|1 cup=160
+[Fast food and snacks]
+21107|Hamburger, plain|burger|1 burger=78
+21090|Cheeseburger|burger|1 burger=127
+21118|Hot dog in a bun|hotdog sandwich|1 sandwich=98
+21238|French fries|fries|1 small=71;1 medium=117
+21224|Cheese pizza||1 slice=107
+22953|Pork egg roll|lumpia spring roll|1 roll=85
+36602|Fried rice, restaurant|sinangag yang chow|1 cup=137
+19411|Potato chips|chips|1 small bag=28
+19034|Popcorn, air-popped||3 cups=24
+19041|Pork rinds|chicharon|1 cup=28
+19120|Milk chocolate||1 bar=44
+19095|Vanilla ice cream|sorbetes|2 scoops=132
+18159|Chocolate chip cookies|cookie|1 cookie=16
+18250|Doughnut, glazed|donut|1 doughnut=60
+19015|Granola bar||1 bar=28
+18223|Crackers|skyflakes|3 crackers=33
+[Drinks]
+14209|Black coffee|kape|1 cup=237
+14148|Cola|coke softdrinks soda|1 can=370;1 glass=240
+14003|Beer||1 can=356
+09206|Orange juice||1 glass=248
+12119|Coconut water|buko juice|1 glass=240
+14460|Sports drink|gatorade|1 bottle=500
+14278|Green tea, unsweetened|tsaa|1 cup=245
+14096|Red wine||1 glass=147
+[Fats, sauces, sugar]
+04053|Olive oil||1 tablespoon=13.5;1 teaspoon=4.5
+04047|Coconut oil|mantika|1 tablespoon=13.6;1 teaspoon=4.5
+04669|Vegetable oil|mantika|1 tablespoon=13.6;1 teaspoon=4.5
+01001|Butter||1 tablespoon=14;1 teaspoon=5
+04025|Mayonnaise|mayo|1 tablespoon=14
+11935|Ketchup|catsup|1 tablespoon=17
+16123|Soy sauce|toyo|1 tablespoon=16
+06179|Fish sauce|patis|1 tablespoon=18
+02053|Vinegar|suka|1 tablespoon=15
+19335|Sugar|asukal|1 teaspoon=4;1 tablespoon=12.6
+19296|Honey|pulot|1 tablespoon=21
+12118|Coconut milk, canned|gata|Half cup=113
+01095|Condensed milk|condensada|1 tablespoon=19
+01153|Evaporated milk|evap|Quarter cup=63
