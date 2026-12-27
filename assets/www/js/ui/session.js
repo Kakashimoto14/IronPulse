@@ -26,7 +26,7 @@
   function html() {
     var a = aw(); if (!a) return '';
     return '<div class="bar"><button type="button" class="icon" data-do="back" aria-label="Leave, keep session">' + App.icon('back') + '</button><h2>' + esc(a.title) + ' <span class="dim num" id="s-clock" style="font-weight:500"></span></h2><button type="button" class="link" style="padding:12px 14px" data-do="finish">Finish</button></div>' +
-      '<div class="scroll"><div class="stage" style="height:min(38vh, 340px)"><canvas id="s-stage" aria-hidden="true"></canvas><div class="tools"><button type="button" data-do="move" data-arg="' + a.exercises[at].exerciseId + '">How to</button></div></div><div id="s-main" class="pad"></div></div><div class="foot" id="s-foot"></div>';
+      '<div class="scroll"><div class="stage" style="height:min(38vh, 340px)"><canvas id="s-stage" aria-hidden="true"></canvas><div class="tools"><button type="button" data-do="move" data-arg="' + a.exercises[at].exerciseId + '">How to</button><button type="button" data-do="sessPlay">Pause</button><button type="button" data-do="sessSlow">1×</button></div></div><div id="s-main" class="pad"></div></div><div class="foot" id="s-foot"></div>';
   }
   function mount(el) {
     stage = App.stage(el.querySelector('#s-stage'), { interactive: true, zoom: 1.02, get: function () { var ex = MAP[aw() ? aw().exercises[at].exerciseId : 'barbell_squat']; return { sex: App.state.profile.sex, move: ex.move, heat: Stage.exerciseHeat(ex), cloth: 'black' }; } }, page ? page.id : App.top().id);
@@ -115,6 +115,8 @@
 
   Object.assign(App.actions, {
     start: function () { var t = App.suggested(); if (t.plan) App.startSession(t.plan, t.index); }, resume: function () { App.openSession(); },
+    sessPlay: function (_, b) { if (!stage) return; var n = !stage.isPlaying(); stage.play(n); b.textContent = n ? 'Pause' : 'Play'; b.classList.toggle('on', !n); },
+    sessSlow: function (_, b) { if (!stage) return; var sp = stage.getSpeed() > 0.6 ? 0.5 : 1; stage.speed(sp); b.textContent = sp + '×'; b.classList.toggle('on', sp < 1); },
     goLift: function (i) { i = Number(i); if (i < 0) return; at = i; ask = null; hold = null; paint(); page.el.querySelector('.scroll').scrollTop = 0; },
     tick: function (i) {
       i = Number(i); read(i); var a = aw(), it = a.exercises[at], s = it.sets[i];

@@ -186,3 +186,12 @@ textarea.input { padding: 12px 14px; min-height: 96px; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01s !important; transition-duration: .01s !important; } .work::after { width: 100%; animation: none; } }
 .btn svg { width: 22px; height: 22px; flex: none; }
 .cam::after { content: ''; position: absolute; inset: 0 0 auto; height: calc(200px + var(--top)); background: linear-gradient(rgba(0, 0, 0, .82), rgba(0, 0, 0, .55) 60%, transparent); pointer-events: none; } .cam .say, .cam .count { z-index: 1; }
+
+/* 3D tutor bar */
+.tutor-bar { display: flex; align-items: center; gap: 10px; padding: 10px var(--pad) 4px; background: #000; }
+.tutor-bar .t-btn { min-width: 60px; height: 40px; padding: 0 12px; border-radius: 99px; background: var(--lift2); font-size: 14px; font-weight: 650; flex: none; }
+.tutor-bar .t-btn.on { background: var(--ink); color: #000; }
+.tutor-bar .scrub { flex: 1; height: 40px; accent-color: var(--red); cursor: pointer; background: transparent; }
+.cue-item { padding: 8px 10px; margin: 0 -10px; border-radius: 10px; transition: background .25s ease, color .25s ease; }
+.cue-item.cue-active { background: rgba(215, 25, 20, .14); }
+.cue-item.cue-active b { color: var(--red); }

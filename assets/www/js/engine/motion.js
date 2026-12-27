@@ -58,6 +58,14 @@
     var k = Math.sin(h * t) / s;
     return [q[0] * k, q[1] * k, q[2] * k, Math.cos(h * t)];
   }
+  function qSlerp(a, b, t) {
+    var d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+    if (d < 0) { d = -d; b = [-b[0], -b[1], -b[2], -b[3]]; }
+    if (d > 0.9995) return qNorm([mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t), mix(a[3], b[3], t)]);
+    var th = Math.acos(clamp(d, -1, 1)), s = Math.sin(th);
+    var wa = Math.sin((1 - t) * th) / s, wb = Math.sin(t * th) / s;
+    return [a[0] * wa + b[0] * wb, a[1] * wa + b[1] * wb, a[2] * wa + b[2] * wb, a[3] * wa + b[3] * wb];
+  }
   function qTwist(q, axis) { // the part of q that spins around axis
     var d = q[0] * axis[0] + q[1] * axis[1] + q[2] * axis[2];
     if (Math.abs(d) < 1e-9 && Math.abs(q[3]) < 1e-9) return [0, 0, 0, 1];
@@ -92,17 +100,34 @@
     return { mid: mid, end: add(from, mul(dir, dist)), hinge: norm(cross(side, dir)) };
   }
 
-  function solve(J, pose, scale) {
+  function solve(J, pose, scale, meta) {
     var W = {}; // bone -> { q, p }
     function at(parent, name) { return add(W[parent].p, qRot(W[parent].q, sub(J[name], J[parent]))); }
     function pt(v) { return mul(v, scale); }
 
-    W.pelvis = { q: qEuler(pose.R || [0, 0, 0]), p: pt(pose.P) };
-    var S = pose.S || [0, 0, 0], parts = [['spine1', 'pelvis', 0.28], ['spine2', 'spine1', 0.3], ['chest', 'spine2', 0.42]];
-    parts.forEach(function (it) { W[it[0]] = { p: at(it[1], it[0]), q: qMul(W[it[1]].q, qEuler(mul(S, it[2]))) }; });
-    var N = pose.N || 0, NY = pose.NY || 0;
-    W.neck = { p: at('chest', 'neck'), q: qMul(W.chest.q, qEuler([N * 0.5, NY * 0.5, 0])) };
-    W.head = { p: at('neck', 'head'), q: qMul(W.neck.q, qEuler([N * 0.5, NY * 0.5, 0])) };
+    // Organic secondary motion: subtle breathing, ribcage expansion, and standing weight settle
+    var live = meta && !meta.still;
+    var br = live ? Math.sin((meta.time || 0) * 1.75) : 0;
+    var idleSway = live && meta.idle ? Math.sin((meta.time || 0) * 0.85) : 0;
+    var effort = live ? (meta.effort || 0) : 0;
+    var baseP = pose.P;
+    if (idleSway) baseP = [baseP[0] + idleSway * 0.0045, baseP[1] + Math.abs(idleSway) * 0.0012, baseP[2]];
+    var baseR = pose.R || [0, 0, 0];
+    if (idleSway) baseR = [baseR[0], baseR[1] + idleSway * 0.9, baseR[2] - idleSway * 0.75];
+
+    W.pelvis = { q: qEuler(baseR), p: pt(baseP) };
+    var S = pose.S || [0, 0, 0];
+    // Subtle thoracic breathing expansion (chest lifts slightly on inhale, braces on effort)
+    var breathPitch = live ? (-1.15 * br * (1 - effort * 0.5)) : 0;
+    var parts = [['spine1', 'pelvis', 0.26, 0.15], ['spine2', 'spine1', 0.32, 0.35], ['chest', 'spine2', 0.42, 0.5]];
+    parts.forEach(function (it) {
+      var sp = [S[0] * it[2] + breathPitch * it[3], S[1] * it[2], S[2] * it[2]];
+      W[it[0]] = { p: at(it[1], it[0]), q: qMul(W[it[1]].q, qEuler(sp)) };
+    });
+    // Natural head/neck horizon stabilization + subtle breath nod
+    var N = (pose.N || 0) + (live ? (-breathPitch * 0.45 - S[0] * 0.06) : 0), NY = (pose.NY || 0) + (idleSway ? -idleSway * 1.2 : 0);
+    W.neck = { p: at('chest', 'neck'), q: qMul(W.chest.q, qEuler([N * 0.46, NY * 0.45, 0])) };
+    W.head = { p: at('neck', 'head'), q: qMul(W.neck.q, qEuler([N * 0.54, NY * 0.55, 0])) };
 
     ['L', 'R'].forEach(function (s) {
       var sg = s === 'L' ? 1 : -1, A = pose.arms[s], G = pose.legs[s];
@@ -114,8 +139,8 @@
       var rest = at('chest', 'uarm1' + s);
       var aim = target ? norm(sub(target, rest)) : norm(A.u);
       var local = qRot(qInv(W.chest.q), aim);
-      var raise = 30 * smooth((local[1] + 0.35) / 1.35) + (A.shrug || 0);
-      var reach = 16 * clamp(local[2], -1, 1) + (A.reach || 0);
+      var raise = 30 * smooth((local[1] + 0.35) / 1.35) + (A.shrug || 0) + (live ? 1.1 * br : 0);
+      var reach = 16 * clamp(local[2], -1, 1) + (A.reach || 0) - (live ? effort * 2.2 * clamp(-local[2], 0, 1) : 0);
       W['clav' + s] = { p: at('chest', 'clav' + s), q: qMul(W.chest.q, qEuler([0, -sg * reach, sg * raise])) };
       var qc = W['clav' + s].q, sh = at('clav' + s, 'uarm1' + s);
 
@@ -498,24 +523,42 @@
   M.calf_raise = M.standing_calf; M.curl = M.hammer_curl; M.triceps_ext = M.pushdown; M.boxing_guard = M.boxing; M.hollow_plank = M.plank;
 
   /* ---------- rep timing ---------- */
-  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
-  // u runs 0..1 over one rep. Returns how far along the movement is and what the lifter is doing.
-  function repPhase(m, u) {
-    if (m.hold || m.idle) return { p: 0.5 - 0.5 * Math.cos(u * Math.PI * 2), phase: m.hold ? 'Hold' : '' };
-    var up = 0.3, top = 0.08, down = 0.48;
-    if (m.lift) {
-      if (u < up) return { p: ease(u / up), phase: 'Lift' };
-      if (u < up + top) return { p: 1, phase: 'Squeeze' };
-      if (u < up + top + down) return { p: 1 - ease((u - up - top) / down), phase: 'Lower slowly' };
-      return { p: 0, phase: 'Reset' };
+  // Quintic S-curve for heavy controlled eccentric; snappy-to-soft ease for concentric drive
+  function easeEcc(t) { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 15) + 10); }
+  function easeCon(t) { t = clamp(t, 0, 1); var s = Math.sin(t * Math.PI * 0.5); return mix(t * t * (3 - 2 * t), s * s, 0.35); }
+  // Smooth bone-space pose blending between exercises so transitions glide naturally
+  function blend(a, b, t) {
+    if (!a) return b;
+    var o = {}, k;
+    for (k in b) {
+      if (!a[k]) { o[k] = b[k]; continue; }
+      if (Array.isArray(b[k])) o[k] = mix3(a[k], b[k], t);
+      else o[k] = { p: mix3(a[k].p, b[k].p, t), q: qSlerp(a[k].q, b[k].q, t) };
     }
-    if (u < down) return { p: ease(u / down), phase: 'Lower slowly' };
-    if (u < down + top) return { p: 1, phase: 'Pause' };
-    if (u < down + top + up) return { p: 1 - ease((u - down - top) / up), phase: 'Drive' };
-    return { p: 0, phase: 'Reset' };
+    return o;
+  }
+  // u runs 0..1 over one rep. Returns position p, phase label, breathing cue, muscular effort (0..1) and cue step.
+  function repPhase(m, u) {
+    if (m.hold || m.idle) {
+      var w = 0.5 - 0.5 * Math.cos(u * Math.PI * 2);
+      return { p: w, phase: m.hold ? 'Hold' : '', breath: m.hold ? 'Breathe steadily' : '', effort: m.hold ? 0.65 + 0.2 * w : 0, step: 1 };
+    }
+    var up = 0.30, top = 0.10, down = 0.46;
+    if (m.lift) {
+      if (u < up) { var t1 = u / up, p1 = easeCon(t1); return { p: p1, phase: 'Lift', breath: 'Exhale', effort: 0.35 + 0.65 * Math.sin(t1 * Math.PI * 0.5), step: 1 }; }
+      if (u < up + top) { var t2 = (u - up) / top; return { p: 1 - 0.012 * Math.sin(t2 * Math.PI), phase: 'Squeeze', breath: 'Control', effort: 1.0 - 0.08 * t2, step: 2 }; }
+      if (u < up + top + down) { var t3 = (u - up - top) / down, p3 = 1 - easeEcc(t3); return { p: p3, phase: 'Lower slowly', breath: 'Inhale', effort: 0.25 + 0.55 * p3, step: 0 }; }
+      var t4 = (u - up - top - down) / (1 - up - top - down);
+      return { p: 0.008 * Math.sin(t4 * Math.PI), phase: 'Reset', breath: 'Inhale', effort: 0.12, step: 0 };
+    }
+    if (u < down) { var e1 = u / down, q1 = easeEcc(e1); return { p: q1, phase: 'Lower slowly', breath: 'Inhale', effort: 0.25 + 0.5 * q1, step: 0 }; }
+    if (u < down + top) { var e2 = (u - down) / top; return { p: 1 - 0.01 * Math.sin(e2 * Math.PI), phase: 'Pause', breath: 'Brace', effort: 0.85, step: 1 }; }
+    if (u < down + top + up) { var e3 = (u - down - top) / up, q3 = 1 - easeCon(e3); return { p: q3, phase: 'Drive', breath: 'Exhale', effort: 0.45 + 0.55 * Math.sin(e3 * Math.PI), step: 2 }; }
+    var e4 = (u - down - top - up) / (1 - down - top - up);
+    return { p: 0.008 * Math.sin(e4 * Math.PI), phase: 'Reset', breath: 'Inhale', effort: 0.15, step: 0 };
   }
 
-  var api = { BONES: BONES, BONE_INDEX: BONE_INDEX, MOVES: M, solve: solve, toDualQuats: toDualQuats, repPhase: repPhase, SCALE: { male: 1, female: 0.888 },
+  var api = { BONES: BONES, BONE_INDEX: BONE_INDEX, MOVES: M, solve: solve, blend: blend, toDualQuats: toDualQuats, repPhase: repPhase, SCALE: { male: 1, female: 0.888 },
     v: { add: add, sub: sub, mul: mul, dot: dot, cross: cross, norm: norm, len: len, qRot: qRot } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.IronPulseMotion = api;

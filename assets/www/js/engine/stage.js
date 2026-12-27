@@ -71,9 +71,11 @@
     '}'
   ].join('\n');
   var VS_BODY = ['precision highp float;', SKIN,
-    'attribute vec2 aMat; attribute vec4 aHeat; uniform mat4 uVP; uniform mat4 uLP;',
+    'attribute vec2 aMat; attribute vec4 aHeat; uniform mat4 uVP; uniform mat4 uLP; uniform float uEffort;',
     'varying vec3 vP; varying vec3 vN; varying vec4 vHeat; varying vec2 vMat; varying vec4 vL;',
-    'void main() { vec3 P, N; skin(P, N); vP = P; vN = N; vHeat = aHeat; vMat = aMat; vL = uLP * vec4(P + N * 0.006, 1.0); gl_Position = uVP * vec4(P, 1.0); }'].join('\n');
+    'void main() { vec3 P, N; skin(P, N); vec3 nU = normalize(N); float cloth = step(1.5, aMat.y);',
+    '  P += nU * (aHeat.a * uEffort * 0.0022 * (1.0 - cloth * 0.7));',
+    '  vP = P; vN = N; vHeat = aHeat; vMat = aMat; vL = uLP * vec4(P + nU * 0.006, 1.0); gl_Position = uVP * vec4(P, 1.0); }'].join('\n');
   var VS_PROP = ['precision highp float;',
     'attribute vec3 aPos; attribute vec3 aNor; uniform mat4 uM; uniform mat4 uVP; uniform mat4 uLP;',
     'varying vec3 vP; varying vec3 vN; varying vec4 vL; varying vec3 vO;',
@@ -101,27 +103,35 @@
     '  return r / 8.0;',
     '}',
     'vec3 tone(vec3 c) { c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)); }',
-    // Matte surface under one big soft key, a weak front fill and two rims
+    // Sculpted studio lighting: soft wrap key, subtle subsurface terminator, dual cool rims
     'vec3 shade(vec3 base, float ao, float rough, float gloss, vec3 N, vec3 X) {',
-    '  float sh = shadow(); float d = dot(N, uLight); float key = smoothstep(-0.12, 1.0, d) * mix(0.10, 1.0, sh);',
-    '  float sky = 0.5 + 0.5 * N.y; vec3 amb = mix(vec3(0.022, 0.021, 0.022), vec3(0.085, 0.088, 0.097), sky) * ao;',
-    '  float fill = max(dot(N, uFill), 0.0) * 0.06 * ao;',
+    '  float sh = shadow(); float d = dot(N, uLight); float key = smoothstep(-0.18, 1.0, d) * mix(0.11, 1.0, sh);',
+    '  float wrap = smoothstep(-0.35, 0.45, d) * (1.0 - smoothstep(0.15, 0.85, d)) * mix(0.2, 1.0, sh);',
+    '  float sky = 0.5 + 0.5 * N.y; vec3 amb = mix(vec3(0.024, 0.023, 0.025), vec3(0.092, 0.096, 0.108), sky) * ao;',
+    '  float fill = max(dot(N, uFill), 0.0) * 0.075 * ao;',
     '  vec3 H = normalize(uLight + X); float sp = pow(max(dot(N, H), 0.0), rough) * gloss * sh;',
-    '  float f = pow(1.0 - max(dot(N, X), 0.0), 3.0); float rim = f * (max(dot(N, uRimA), 0.0) + 0.7 * max(dot(N, uRimB), 0.0));',
-    '  return base * (vec3(1.02, 0.995, 0.965) * key * 0.80 * mix(0.45, 1.0, ao) + amb + fill) + vec3(sp) + vec3(0.62, 0.66, 0.74) * rim * 0.34 * ao;',
+    '  float f = pow(1.0 - max(dot(N, X), 0.0), 2.8); float rim = f * (max(dot(N, uRimA), 0.0) + 0.75 * max(dot(N, uRimB), 0.0));',
+    '  vec3 litCol = vec3(1.03, 1.0, 0.965) * key * 0.82 * mix(0.42, 1.0, ao) + vec3(0.14, 0.09, 0.08) * wrap * ao + amb + fill;',
+    '  return base * litCol + vec3(sp) + vec3(0.64, 0.69, 0.78) * rim * 0.36 * ao;',
     '}'
   ].join('\n');
   var FS_BODY = [LIGHTING,
     'varying vec4 vHeat; varying vec2 vMat; uniform vec3 uCloth; uniform float uPulse; uniform vec3 uSkin;',
     'void main() {',
     '  vec3 N = normalize(vN), X = normalize(uCam - vP); if (dot(N, X) < -0.25) N = -N;',
-    '  float cloth = step(1.5, vMat.y); float ao = clamp(pow(vMat.x, 1.9) * 1.2, 0.0, 1.0);',
-    '  vec3 base = mix(uSkin, uCloth, cloth);',
-    '  float h = vHeat.a * mix(1.0, 0.8, cloth); base = mix(base, vHeat.rgb, h);',
-    '  vec3 c = shade(base, ao, mix(18.0, 34.0, cloth), mix(0.045, 0.16, cloth), N, X);',
-    '  c += vHeat.rgb * h * (0.035 + 0.05 * uPulse);',
+    '  float cloth = step(1.5, vMat.y); float ao = clamp(pow(vMat.x, 1.85) * 1.22, 0.0, 1.0);',
+    '  float crest = smoothstep(0.35, 0.95, ao);',
+    '  vec3 base = mix(uSkin * mix(0.92, 1.05, crest), uCloth, cloth);',
+    '  float h = vHeat.a * mix(1.0, 0.78, cloth); base = mix(base, vHeat.rgb * mix(0.68, 1.06, ao), h);',
+    '  vec3 c = shade(base, ao, mix(22.0, 36.0, cloth), mix(0.06, 0.16, cloth), N, X);',
+    '  float edge = pow(1.0 - max(dot(N, X), 0.0), 2.2);',
+    '  c += vHeat.rgb * h * ao * (0.03 + 0.075 * uPulse + 0.045 * edge * uPulse);',
     '  gl_FragColor = vec4(tone(c), 1.0);',
     '}'].join('\n');
+  var VS_PICK = ['precision highp float;', SKIN,
+    'attribute vec4 aHeat; uniform mat4 uVP; varying vec4 vId;',
+    'void main() { vec3 P, N; skin(P, N); vId = aHeat; gl_Position = uVP * vec4(P, 1.0); }'].join('\n');
+  var FS_PICK = 'precision highp float; varying vec4 vId; void main() { gl_FragColor = vId; }';
   var FS_PROP = [LIGHTING,
     'uniform vec3 uColor; uniform vec2 uSurf; uniform float uFloor; uniform vec3 uFloorCol; varying vec3 vO;',
     'void main() {',
@@ -242,7 +252,7 @@
     options = options || {};
     var gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: !!options.still, powerPreference: 'high-performance' });
     if (!gl) return null;
-    var P = { body: program(gl, VS_BODY, FS_BODY), prop: program(gl, VS_PROP, FS_PROP), bodyD: program(gl, VS_BODY_DEPTH, FS_DEPTH), propD: program(gl, VS_PROP_DEPTH, FS_DEPTH) };
+    var P = { body: program(gl, VS_BODY, FS_BODY), prop: program(gl, VS_PROP, FS_PROP), bodyD: program(gl, VS_BODY_DEPTH, FS_DEPTH), propD: program(gl, VS_PROP_DEPTH, FS_DEPTH), pick: program(gl, VS_PICK, FS_PICK) };
     if (!P.body || !P.prop || !P.bodyD || !P.propD) return null;
     var SM = 1024, tex = gl.createTexture(), fb = gl.createFramebuffer(), rb = gl.createRenderbuffer();
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SM, SM, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -260,7 +270,9 @@
     function model(sex) {
       if (models[sex]) return models[sex];
       var b = loadBody(sex); if (!b) return null;
-      return (models[sex] = { body: b, bone: buffer(b.bones), weight: buffer(b.weights), mat: buffer(b.mat), idx: buffer(b.idx, gl.ELEMENT_ARRAY_BUFFER), hands: {} });
+      var pid = new Uint8Array(b.nv * 4);
+      for (var i = 0; i < b.nv; i++) { var o = i * 4; pid[o] = b.muscle[o + 1] > 40 ? b.muscle[o] : 0; pid[o + 3] = 255; }
+      return (models[sex] = { body: b, bone: buffer(b.bones), weight: buffer(b.weights), mat: buffer(b.mat), pid: buffer(pid), idx: buffer(b.idx, gl.ELEMENT_ARRAY_BUFFER), hands: {} });
     }
     function hands(m, l, r) { var k = l + r; if (!m.hands[k]) { var s = handShape(m.body, l, r); m.hands[k] = { pos: buffer(s.pos), nor: buffer(s.nor) }; } return m.hands[k]; }
     // Muscle colours are written per vertex, so edges between muscles stay soft
@@ -286,7 +298,7 @@
     }
     function drawShape(pr, it) { var s = shape(it.shape); attr(0, s.pos, 3, gl.FLOAT); attr(1, s.nor, 3, gl.FLOAT); gl.uniformMatrix4fv(pr.u.uM, false, it.m); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.idx); gl.drawElements(gl.TRIANGLES, s.n, gl.UNSIGNED_SHORT, 0); }
 
-    var view = { yaw: 30, pitch: 6, zoom: 1, x: 0, y: 0.9, z: 0, h: 1.9, w: 1, moved: false }, target = null, sway = 0, last = null, curMove = '';
+    var view = { yaw: 30, pitch: 6, zoom: 1, x: 0, y: 0.9, z: 0, h: 1.9, w: 1, moved: false }, target = null, sway = 0, last = null, curMove = '', prevW = null, blendT = 1, velYaw = 0, velPitch = 0;
     // Fit the whole rep in view: project the lifter at three points of the movement and centre the result
     function frameMove(mv, J, k) {
       var c = mv.cam || [30, 6], yaw = options.yaw != null ? options.yaw : c[0], pitch = options.pitch != null ? options.pitch : c[1];
@@ -309,9 +321,20 @@
     function draw(state, u) {
       var mv = Motion.MOVES[state.move] || Motion.MOVES.idle, sex = state.sex === 'female' ? 'female' : 'male', m = model(sex);
       if (!m) return null;
-      var k = Motion.SCALE[sex], ph = Motion.repPhase(mv, u), W = Motion.solve(m.body.joints, mv.pose(ph.p), k);
+      var k = Motion.SCALE[sex], ph = Motion.repPhase(mv, u);
+      var W = Motion.solve(m.body.joints, mv.pose(ph.p), k, { time: time, effort: ph.effort || 0, idle: !!mv.idle, still: !!options.still });
+      if (curMove !== state.move) {
+        var first = !curMove;
+        if (!first && !options.still && last && last.W) { prevW = last.W; blendT = 0; }
+        curMove = state.move; frameMove(mv, m.body.joints, k); view.moved = false;
+        if (first || options.still) { Object.assign(view, target); target = null; }
+      }
+      if (prevW && blendT < 1 && !options.still) {
+        var bt = 1 - Math.pow(1 - blendT, 3);
+        W = Motion.blend(prevW, W, bt);
+        if (blendT >= 0.999) prevW = null;
+      }
       Motion.toDualQuats(W, m.body.joints, dq);
-      if (curMove !== state.move) { var first = !curMove; curMove = state.move; frameMove(mv, m.body.joints, k); view.moved = false; if (first || options.still) { Object.assign(view, target); target = null; } }
       if (target && !view.moved) { var e = 0.12; ['yaw', 'pitch', 'x', 'y', 'z', 'h', 'w'].forEach(function (n) { view[n] += (target[n] - view[n]) * e; }); }
 
       var dpr = Math.min(options.still ? 3 : 2, root.devicePixelRatio || 1), cw = options.width || canvas.clientWidth || 300, ch = options.height || canvas.clientHeight || 300, w = Math.round(cw * dpr), h = Math.round(ch * dpr);
@@ -346,25 +369,38 @@
       if (eye[1] > 0.01) drawShape(P.prop, { shape: 'floor', m: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) });
       gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(P.prop.u.uFloor, 0);
       gear.list.forEach(function (it) { var a = MATERIAL[it.mat] || MATERIAL.frame; gl.uniform3fv(P.prop.u.uColor, a[0]); gl.uniform2f(P.prop.u.uSurf, a[1], a[2]); drawShape(P.prop, it); });
-      common(P.body); gl.uniform3fv(P.body.u.uSkin, [0.53, 0.522, 0.515]); gl.uniform3fv(P.body.u.uCloth, state.cloth === 'black' ? [0.024, 0.024, 0.027] : [0.52, 0.017, 0.011]); gl.uniform1f(P.body.u.uPulse, ph.p);
+      common(P.body); gl.uniform3fv(P.body.u.uSkin, [0.54, 0.53, 0.52]); gl.uniform3fv(P.body.u.uCloth, state.cloth === 'black' ? [0.024, 0.024, 0.027] : [0.52, 0.017, 0.011]); gl.uniform1f(P.body.u.uPulse, ph.effort != null ? ph.effort : ph.p); gl.uniform1f(P.body.u.uEffort, ph.effort != null ? ph.effort : ph.p);
       drawBody(P.body, m, hb, false);
-      last = { vp: vp, W: W, sex: sex, eye: eye };
-      return { p: ph.p, phase: ph.phase, u: u };
+      last = { vp: vp, W: W, sex: sex, eye: eye, hb: hb, m: m };
+      return { p: ph.p, phase: ph.phase, breath: ph.breath || '', effort: ph.effort || 0, step: ph.step || 0, u: u };
     }
 
-    // Find the muscle under a tap by projecting the posed body onto the screen
+    // Instant pixel-exact GPU Color-ID muscle picking (reuses offscreen FBO on tap)
     function pick(x, y) {
-      if (!last) return null;
-      var b = loadBody(last.sex), best = null, bd = 1e9, cw = canvas.clientWidth, ch = canvas.clientHeight, vp = last.vp, q = dq;
-      for (var i = 0; i < b.nv; i += 2) {
-        var o = i * 4, bi = b.bones[o] * 8, r = [q[bi], q[bi + 1], q[bi + 2], q[bi + 3]], d = [q[bi + 4], q[bi + 5], q[bi + 6], q[bi + 7]], v = [b.pos[i * 3], b.pos[i * 3 + 1], b.pos[i * 3 + 2]];
-        var p = V.add(V.qRot(r, v), V.mul(V.add(V.sub(V.mul([d[0], d[1], d[2]], r[3]), V.mul([r[0], r[1], r[2]], d[3])), V.cross([r[0], r[1], r[2]], [d[0], d[1], d[2]])), 2));
-        var cw4 = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15], sx = ((vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12]) / cw4 * 0.5 + 0.5) * cw, sy = (0.5 - (vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13]) / cw4 * 0.5) * ch;
-        var dd = Math.hypot(sx - x, sy - y); if (dd > 14) continue;
-        var score = V.len(V.sub(p, last.eye)) * 200 + dd; // the front surface wins
-        if (score < bd && b.muscle[o + 1] > 40) { bd = score; best = b.muscle[o]; }
-      }
-      return best ? MUSCLE_KEYS[best - 1] : null;
+      if (!last || !P.pick || !last.m || !last.hb) return null;
+      var cw = canvas.clientWidth || 1, ch = canvas.clientHeight || 1;
+      var px = Math.max(0, Math.min(SM - 1, Math.round(x / cw * SM)));
+      var py = Math.max(0, Math.min(SM - 1, Math.round((1 - y / ch) * SM)));
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.viewport(0, 0, SM, SM);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(Math.max(0, px - 2), Math.max(0, py - 2), 5, 5);
+      gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(P.pick.p);
+      gl.uniformMatrix4fv(P.pick.u.uVP, false, last.vp);
+      gl.uniform4fv(P.pick.u.uDQ, dq);
+      attr(0, last.hb.pos, 3, gl.FLOAT); attr(1, last.hb.nor, 3, gl.BYTE, true);
+      attr(2, last.m.bone, 4, gl.UNSIGNED_BYTE); attr(3, last.m.weight, 4, gl.UNSIGNED_BYTE, true);
+      attr(5, last.m.pid, 4, gl.UNSIGNED_BYTE, true);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, last.m.idx);
+      gl.drawElements(gl.TRIANGLES, last.m.body.count, gl.UNSIGNED_SHORT, 0);
+      var buf = new Uint8Array(4);
+      gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      for (var i = 2; i < 6; i++) gl.disableVertexAttribArray(i);
+      return buf[0] > 0 && buf[0] <= MUSCLE_KEYS.length ? MUSCLE_KEYS[buf[0] - 1] : null;
     }
 
     /* touch */
@@ -379,7 +415,7 @@
       // A sideways drag turns the figure, a vertical one still scrolls the page
       if (!drag.mode) drag.mode = Math.abs(p[0] - drag.sx) > Math.abs(p[1] - drag.sy) || options.freeDrag ? 'turn' : 'scroll';
       if (drag.mode === 'scroll') return;
-      view.moved = true; view.yaw -= dx * 0.5; view.pitch = Math.max(-4, Math.min(55, view.pitch + dy * 0.3)); if (e.cancelable) e.preventDefault();
+      view.moved = true; velYaw = -dx * 0.5; velPitch = dy * 0.3; view.yaw += velYaw; view.pitch = Math.max(-4, Math.min(55, view.pitch + velPitch)); if (e.cancelable) e.preventDefault();
     }
     function up() { pinch = 0; if (drag && drag.far < 8 && options.onPick) { var r = canvas.getBoundingClientRect(), k = pick(drag.sx - r.left, drag.sy - r.top); if (k) options.onPick(k); } drag = null; }
     function wheel(e) { view.zoom = Math.max(0.35, Math.min(1.6, view.zoom * (e.deltaY > 0 ? 1.06 : 0.94))); view.moved = true; e.preventDefault(); }
@@ -398,7 +434,14 @@
       var dt = Math.min(0.05, (t - (lastT || t)) / 1000); lastT = t;
       if (!visible || lost || root.document.hidden) return;
       var st = options.get(), mv = Motion.MOVES[st.move] || Motion.MOVES.idle;
-      if (options.sway && !calm) { time += dt; sway = Math.sin(time * 0.3) * options.sway; }
+      if (!calm) time += dt;
+      if (options.sway && !calm) sway = Math.sin(time * 0.3) * options.sway;
+      if (blendT < 1) blendT = Math.min(1, blendT + dt / 0.34);
+      if (!drag && (Math.abs(velYaw) > 0.01 || Math.abs(velPitch) > 0.01)) {
+        var damp = Math.exp(-dt * 7.5);
+        view.yaw += velYaw * (dt * 45); view.pitch = Math.max(-4, Math.min(55, view.pitch + velPitch * (dt * 30)));
+        velYaw *= damp; velPitch *= damp;
+      }
       if (playing) u = (u + dt / 3.4 * (mv.speed || 1) * speed) % 1;
       var info = draw(st, u);
       if (info && !ready) { ready = true; canvas.classList.add('is-ready'); }
@@ -407,7 +450,7 @@
     if (!options.still) raf = root.requestAnimationFrame(tick);
     return {
       render: function (state, at) { return draw(state, at); },
-      play: function (v) { playing = v; }, isPlaying: function () { return playing; }, speed: function (s) { speed = s; }, seek: function (v) { u = Math.max(0, Math.min(0.999, v)); },
+      play: function (v) { playing = v; }, isPlaying: function () { return playing; }, speed: function (s) { speed = s; }, getSpeed: function () { return speed; }, seek: function (v) { u = Math.max(0, Math.min(0.999, v)); }, getU: function () { return u; },
       face: function (yaw, pitch) {
         var st = options.get(), sex = st.sex === 'female' ? 'female' : 'male', p = pitch == null ? 6 : pitch;
         view.moved = false; view.zoom = 1; view.yaw = ((view.yaw - yaw + 540) % 360) - 180 + yaw; // turn the short way round
