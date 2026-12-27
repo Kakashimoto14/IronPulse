@@ -39,11 +39,13 @@
       '<div class="split" style="align-items:flex-start;margin-top:6px"><div><h1 style="font-size:28px">' + esc(ex.name) + '</h1><p class="dim" style="margin-top:8px">' + it.repRange[0] + ' to ' + it.repRange[1] + (time ? ' seconds' : ' reps') + '. Stop with ' + it.rir + ' left.</p></div><button type="button" class="icon" style="margin-top:-8px" data-do="liftMenu" aria-label="Lift options">' + App.icon('more') + '</button></div>' +
       '<p class="small" style="margin:10px 0 18px"><b>' + esc(it.tag || '') + '.</b> <span class="dim">' + esc(it.why || '') + '</span></p>' +
       '<div class="sets-h"><span>Set</span><span>' + (time ? 'Seconds' : ex.load === 'body' ? 'Added ' + App.unit() : App.unit()) + '</span><span>' + (time ? '' : 'Reps') + '</span><span>Done</span></div><div class="sets">' + it.sets.map(function (s, i) {
-        var label = s.warmup ? 'W' : ++n, w = App.unit() === 'lb' ? (Coach.step(ex) >= 2.5 ? 5 : 2.5) : Coach.step(ex);
-        return '<div class="set' + (s.done ? ' done' : i === now ? ' now' : '') + '" data-i="' + i + '"><span' + (s.isPR ? ' class="hot"' : '') + '>' + label + '</span>' + (time ? '' : App.stepper('w' + i, App.w(s.weight), w, 0, 999, 'weight')) + App.stepper('r' + i, s.reps, time ? 5 : 1, 1, time ? 600 : 100, time ? 'seconds' : 'reps') +
+        var label = s.warmup ? 'W' : s.kind === 'drop' ? 'D' : s.kind === 'fail' ? 'F' : ++n, w = App.unit() === 'lb' ? (Coach.step(ex) >= 2.5 ? 5 : 2.5) : Coach.step(ex);
+        return '<div class="set' + (s.done ? ' done' : i === now ? ' now' : '') + '" data-i="' + i + '"><button type="button" class="set-kind' + (s.isPR ? ' hot' : '') + '" data-do="setKind" data-arg="' + i + '" aria-label="Change set type">' + label + '</button>' + (time ? '' : App.stepper('w' + i, App.w(s.weight), w, 0, 999, 'weight')) + App.stepper('r' + i, s.reps, time ? 5 : 1, 1, time ? 600 : 100, time ? 'seconds' : 'reps') +
           (time ? '<button type="button" class="btn alt fit" style="min-height:52px;padding:0 8px" data-do="hold" data-arg="' + i + '"' + (s.done ? ' disabled' : '') + '>' + (hold && hold.i === i ? 'Stop' : 'Timer') + '</button>' : '') +
           '<button type="button" class="tick" aria-pressed="' + s.done + '" aria-label="Set ' + label + ' done" data-do="tick" data-arg="' + i + '">' + App.icon('tick') + '</button></div>'; }).join('') + '</div>' +
-      '<div style="display:flex;gap:24px"><button type="button" class="link" data-do="addSet">Add set</button>' + (it.sets.some(function (s) { return s.warmup || s.done; }) || !Coach.warmups(work(it)[0] ? work(it)[0].weight : 0, ex).length ? '' : '<button type="button" class="link" data-do="addWarm">Add warm-up</button>') + (it.sets.length > 1 && !it.sets[it.sets.length - 1].done ? '<button type="button" class="link" data-do="cutSet">Remove last</button>' : '') + '</div>';
+      (ex.load === 'bar' ? platesLine(work(it)[0] ? work(it)[0].weight : 0) : '') +
+      (App.state.exerciseNotes && App.state.exerciseNotes[ex.id] ? '<button type="button" class="note-pill" data-do="liftNote">Note: ' + esc(App.state.exerciseNotes[ex.id]) + '</button>' : '') +
+      '<div style="display:flex;gap:20px;flex-wrap:wrap"><button type="button" class="link" data-do="addSet">Add set</button>' + (it.sets.some(function (s) { return s.warmup || s.done; }) || !Coach.warmups(work(it)[0] ? work(it)[0].weight : 0, ex).length ? '' : '<button type="button" class="link" data-do="addWarm">Add warm-up</button>') + '<button type="button" class="link" data-do="liftNote">' + (App.state.exerciseNotes && App.state.exerciseNotes[ex.id] ? 'Edit note' : 'Add note') + '</button>' + (it.sets.length > 1 && !it.sets[it.sets.length - 1].done ? '<button type="button" class="link" data-do="cutSet">Remove last</button>' : '') + '</div>';
     if (stageMove !== ex.move) { stageMove = ex.move; if (stage) stage.reframe(); var h = document.querySelector('.stage .tools [data-do=move]'); if (h) h.setAttribute('data-arg', ex.id); }
     foot(); tick();
   }
@@ -56,6 +58,13 @@
     else if (rest) h += '<div class="restline"><i id="s-line"></i></div><div class="rest"><span class="wide" id="s-rest"></span><button type="button" data-do="restBy" data-arg="-15">&minus;15</button><button type="button" data-do="restBy" data-arg="15">+15</button><button type="button" style="margin-left:auto" data-do="skipRest">Skip rest</button></div>';
     if (over) { var nx = next(); h += '<button type="button" class="btn' + (nx === -1 ? '' : ' white') + '" style="margin-top:' + (h ? 12 : 0) + 'px" data-do="' + (nx === -1 ? 'finish' : 'goLift') + '" data-arg="' + nx + '">' + (nx === -1 ? 'Finish session' : 'Next: ' + esc(MAP[a.exercises[nx].exerciseId].name)) + '</button>'; }
     f.innerHTML = h; f.hidden = !h; void left;
+  }
+  function platesLine(kg) {
+    var lb = App.unit() === 'lb', bar = lb ? 45 : 20, total = App.w(kg), per = (total - bar) / 2;
+    if (per <= 0) return '<p class="plate-bar dim small">Bar only (' + bar + ' ' + App.unit() + ')</p>';
+    var avail = lb ? [45, 35, 25, 10, 5, 2.5] : [20, 15, 10, 5, 2.5, 1.25], out = [], rem = per;
+    avail.forEach(function (p) { while (rem >= p - 0.01) { out.push(p); rem -= p; } });
+    return out.length ? '<p class="plate-bar dim small">Per side (' + bar + ' ' + App.unit() + ' bar): <b style="color:var(--ink)">' + out.join(' + ') + ' ' + App.unit() + '</b></p>' : '';
   }
   function next() { var a = aw().exercises; for (var k = 1; k <= a.length; k++) { var i = (at + k) % a.length; if (a[i].sets.some(function (s) { return !s.done; })) return i; } return -1; }
 
@@ -137,6 +146,24 @@
     hold: function (i) { i = Number(i); read(i); if (hold) { hold = null; paint(); return; } rest = null; ask = null; hold = { i: i, end: App.now() + aw().exercises[at].sets[i].reps * 1000 + 3000 }; App.toast('Get into position. Three seconds are added.'); paint(); },
     addSet: function () { var it = aw().exercises[at], l = it.sets[it.sets.length - 1]; it.sets.push({ warmup: false, weight: l.weight, reps: l.warmup ? it.repRange[0] : l.reps, rir: null, done: false, isPR: false }); App.save(); paint(); },
     cutSet: function () { aw().exercises[at].sets.pop(); App.save(); paint(); },
+    setKind: function (i) {
+      var s = aw().exercises[at].sets[Number(i)]; if (!s || s.done) return;
+      if (s.warmup) { s.warmup = false; s.kind = ''; }
+      else if (!s.kind) s.kind = 'drop';
+      else if (s.kind === 'drop') s.kind = 'fail';
+      else { s.kind = ''; s.warmup = true; }
+      App.save(); paint(); App.toast(s.warmup ? 'Warm-up set' : s.kind === 'drop' ? 'Drop set' : s.kind === 'fail' ? 'Failure / AMRAP set' : 'Working set');
+    },
+    liftNote: function () {
+      var ex = MAP[aw().exercises[at].exerciseId], cur = (App.state.exerciseNotes && App.state.exerciseNotes[ex.id]) || '';
+      App.sheet(ex.name + ' note', '<div class="stack"><label class="field"><span>Setup, seat pin, or form cue</span><textarea class="input" id="ln-t" rows="3" maxlength="160" placeholder="e.g. Incline notch 3, elbows tucked 45°">' + esc(cur) + '</textarea></label><button type="button" class="btn" data-do="liftNoteSave">Save note</button></div>');
+      App.actions.liftNoteSave = function () {
+        var val = document.getElementById('ln-t').value.trim();
+        App.state.exerciseNotes = App.state.exerciseNotes || {};
+        if (val) App.state.exerciseNotes[ex.id] = val; else delete App.state.exerciseNotes[ex.id];
+        App.save(); App.closeSheet(); paint();
+      };
+    },
     addWarm: function () { var it = aw().exercises[at]; Coach.warmups(work(it)[0].weight, MAP[it.exerciseId]).reverse().forEach(function (w) { it.sets.unshift({ warmup: true, weight: w.weight, reps: w.reps, rir: null, done: false, isPR: false }); }); App.save(); paint(); },
     liftMenu: function () {
       var it = aw().exercises[at], ex = MAP[it.exerciseId], p = Coach.normalizeProfile(App.state.profile), used = aw().exercises.map(function (x) { return x.exerciseId; });

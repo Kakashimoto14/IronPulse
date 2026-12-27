@@ -22,6 +22,10 @@
     myFoods: [],
     foodPrefs: { lifestyle: 'sitting', aim: null },
     hydration: { date: '', waterCups: 0 },
+    exerciseNotes: {},
+    tipsEnabled: true,
+    lastTipIdx: 0,
+    lastSeenVersion: '',
     sounds: true,
     updateRepo: 'Kakashimoto14/IronPulse'
   };
@@ -59,7 +63,7 @@
     ['sessions', 'bodyLogs', 'measurements', 'favorites', 'checks', 'myFoods'].forEach(function (key) {
       if (!Array.isArray(next[key])) next[key] = [];
     });
-    ['calendar', 'food', 'foodPrefs'].forEach(function (key) {
+    ['calendar', 'food', 'foodPrefs', 'exerciseNotes'].forEach(function (key) {
       if (!next[key] || typeof next[key] !== 'object' || Array.isArray(next[key])) next[key] = deepClone(DEFAULT_STATE[key]);
     });
     if (!next.prs || typeof next.prs !== 'object') next.prs = {};

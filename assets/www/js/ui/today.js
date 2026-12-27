@@ -1,7 +1,29 @@
 (function (root) {
   'use strict';
-  var App = root.App, Data = root.IronPulseData, Coach = root.IronPulseCoach, Stage = root.IronPulseStage, Food = root.IronPulseNutrition, esc = App.esc, MAP = Data.EXERCISE_MAP;
+  var App = root.App, Data = root.IronPulseData, Coach = root.IronPulseCoach, Stage = root.IronPulseStage, Food = root.IronPulseNutrition, Up = root.IronPulseUpdater, B = root.IronPulseBridge, esc = App.esc, MAP = Data.EXERCISE_MAP;
   App.today = {}; // choices made in "Adjust today": minutes, energy, sore, gear, day. They last until midnight
+  var TIPS = [
+    ['Control the lowering', 'Take 2-3 full seconds on the lowering phase. That is where most muscle tension and joint control are built.'],
+    ['Leave 1-2 reps in reserve', 'Training close to failure builds the same muscle as grinding to absolute failure with far less fatigue for your next session.'],
+    ['Protein timing beats perfection', 'Aim for 25-40 g of protein across 3-4 meals—eggs, chicken, bangus, or tofu all count toward your daily target.'],
+    ['Log your seat & pin setup', 'Tap Note during any lift to save your bench angle or cable pin so you set up faster next week.'],
+    ['Rest long enough on compounds', 'Full 2-3 minute rests on squats, presses, and rows let you lift heavier and add more total volume.'],
+    ['Scrub the 3D tutor', 'Open any exercise and drag the rep slider to inspect bottom depth, elbow angle, and breathing phase by phase.'],
+    ['Sleep is your anabolic multiplier', 'Under 6 hours of sleep drops strength output and recovery. If you are wiped out, tap Adjust and set Energy to Low.']
+  ];
+  function ago(ms) {
+    var m = Math.max(1, Math.round(ms / 6e4));
+    if (m < 60) return App.plural(m, 'minute') + ' ago';
+    var h = Math.round(m / 60);
+    if (h < 24) return App.plural(h, 'hour') + ' ago';
+    return App.plural(Math.round(h / 24), 'day') + ' ago';
+  }
+  var autoChecked = false;
+  function maybeCheckUpdate() {
+    if (autoChecked || !Up || App.state.isSample) return;
+    autoChecked = true;
+    try { Up.checkForUpdates(App.state.updateRepo); } catch (ignored) {}
+  }
 
   function opts() { if (App.today.key !== App.day()) App.today = { key: App.day() }; return App.today; }
   // What the app suggests right now
@@ -26,23 +48,32 @@
     html: function () {
       var s = App.state, t = App.suggested(), now = App.now(), W = Coach.WEEKS[Coach.blockWeek(s)], aw = s.activeWorkout, eaten = Food.total(s.food[App.day()]), aim = Food.targets(s, now), tip = Coach.advice(s, now)[0];
       var title, sub, go;
-      if (aw) { title = esc(aw.title); sub = 'Started ' + Math.max(1, Math.round((now - aw.startedAt) / 6e4)) + ' minutes ago'; go = '<button type="button" class="btn" data-do="resume">Continue session</button>'; }
+      if (aw) {
+        var elapsed = now - aw.startedAt;
+        title = esc(aw.title); sub = 'Started ' + ago(elapsed);
+        go = elapsed > 4 * 36e5 ? '<div class="btns"><button type="button" class="btn" style="flex:2" data-do="resume">Continue</button><button type="button" class="btn alt" data-do="discardAw">Discard</button></div>' : '<button type="button" class="btn" data-do="resume">Continue session</button>';
+      }
       else if (t.rest) {
         title = t.done && t.done.length ? 'Done for today' : 'Rest day';
         sub = t.done && t.done.length ? App.plural(t.done.reduce(function (n, x) { return n + x.completedSets; }, 0), 'set') + ' in the log. Eat, sleep, grow.' : t.next ? s.program.days[t.next.dayIndex].title + ' is next, on ' + App.date(t.next.key, { weekday: 'long' }) + '.' : 'Build a plan to get started.';
         go = '<button type="button" class="btn alt" data-do="chooseDay">Train anyway</button>';
       } else { title = esc(t.plan.title); sub = App.plural(t.plan.exercises.length, 'lift') + ', about ' + Coach.minutes(t.plan.exercises) + ' minutes'; go = '<div class="btns"><button type="button" class="btn" style="flex:2" data-do="start">Start</button><button type="button" class="btn alt" data-do="adjust">' + (t.changed ? 'Adjusted' : 'Adjust') + '</button></div>'; }
-      return '<div class="stage" style="height:min(68vh, 600px)"><canvas id="hero" aria-hidden="true"></canvas><div class="tools" style="right:4px;top:8px"><button type="button" data-do="settings" aria-label="Settings" style="background:none;padding:0 12px">' + App.icon('gear') + '</button></div><div class="over" style="padding-bottom:4px"><h1>' + title + '</h1><p class="lede" style="margin:8px 0 18px">' + sub + '</p>' + go + '</div></div>' +
+      var up = Up ? Up.getStatus() : null, upBar = up && up.state === 'update_available' && up.latest ? '<div class="pad" style="padding-top:14px"><button type="button" class="up-banner" data-do="patchNotes"><div class="grow"><b>Update ' + esc(up.latest.tag) + ' available</b><p class="dim small" style="margin:2px 0 0">Tap to view patch notes &amp; install</p></div><span class="hot" style="font-weight:700;font-size:14px">View</span></button></div>' : '';
+      var tipIdx = (Math.floor(now / 864e5) + (s.lastTipIdx || 0)) % TIPS.length, dailyTip = s.tipsEnabled !== false ? TIPS[tipIdx] : null;
+      return '<div class="stage" style="height:min(64vh, 560px)"><canvas id="hero" aria-hidden="true"></canvas><div class="tools" style="right:4px;top:8px"><button type="button" data-do="settings" aria-label="Settings" style="background:none;padding:0 12px">' + App.icon('gear') + '</button></div><div class="over" style="padding-bottom:4px"><h1>' + title + '</h1><p class="lede" style="margin:8px 0 18px">' + sub + '</p>' + go + '</div></div>' +
+        upBar +
         '<div class="pad" style="padding-top:20px">' + App.week(Coach.schedule(s, Coach.weekStart(now), 7, now)) + '</div>' +
         (t.plan && !aw ? '<section class="block" style="padding-top:28px"><div class="split"><h2>' + W.name + '</h2><span class="dim small">Week ' + (Coach.blockWeek(s) + 1) + ' of 5</span></div><p class="dim" style="margin-bottom:16px">' + W.note + '</p>' + (t.plan.changes.length ? '<p class="small" style="margin-bottom:16px">Today: ' + esc(App.list(t.plan.changes)) + '.</p>' : '') +
           '<ul class="rows">' + t.plan.exercises.map(function (it) { var r = Coach.target(s, it), ex = MAP[it.exerciseId]; return App.liftRow(it, (App.load(ex, r.weight) || r.reps + ' sec') + '<small>' + r.tag + '</small>'); }).join('') + '</ul></section>' : '') +
         (t.rest ? '<section class="block"><h2>Recovery</h2><p class="dim">Red muscles are still tired from your last sessions. ' + fresh() + '</p></section>' : '') +
         (tip ? '<section class="block"><h2>' + esc(tip.title) + '</h2><p class="dim">' + esc(tip.text) + '</p>' + (tip.id === 'swap' ? '<button type="button" class="link" data-do="adviceSwap" data-arg="' + tip.from + '|' + tip.to + '">Swap it in my plan</button>' : tip.id === 'ease' ? '<button type="button" class="link" data-do="easeNow">Make this week easy</button>' : '') + '</section>' : '') +
+        (dailyTip ? '<section class="block"><div class="tip-card"><div class="split" style="align-items:center;margin-bottom:6px"><span class="hot small" style="font-weight:700;letter-spacing:.04em;text-transform:uppercase">Coach tip</span><div style="display:flex;gap:14px"><button type="button" class="link" style="font-size:14px" data-do="notifyTip">Notify me</button><button type="button" class="link" style="font-size:14px" data-do="nextTip">Next</button></div></div><h3 style="margin-bottom:4px">' + esc(dailyTip[0]) + '</h3><p class="dim small" style="margin:0">' + esc(dailyTip[1]) + '</p></div></section>' : '') +
         '<section class="block"><button type="button" style="width:100%" data-do="tab" data-arg="food"><div class="split" style="margin-bottom:10px"><h2>Food</h2><span class="num">' + App.fmt(eaten.kcal) + ' <span class="dim">of ' + App.fmt(aim.kcal) + ' kcal</span></span></div><div class="meter"><i style="width:' + Math.min(100, eaten.kcal / aim.kcal * 100) + '%"></i></div><p class="dim small" style="margin-top:10px">' + (eaten.kcal ? Math.round(eaten.p) + ' of ' + aim.p + ' g protein' : 'Nothing logged yet today') + '</p></button></section>';
     },
     mount: function () {
       var t = App.suggested(), list = App.state.activeWorkout ? App.state.activeWorkout.exercises : t.plan ? t.plan.exercises : [], i = 0, last = 0, n = 0, rec = App.recoveryHeat();
-      App.stage(document.getElementById('hero'), { get: function () { var ex = list[i] && MAP[list[i].exerciseId]; return ex ? { sex: App.state.profile.sex, move: ex.move, heat: {}, cloth: 'red' } : { sex: App.state.profile.sex, move: 'idle', heat: rec, cloth: 'red' }; }, sway: 14, zoom: 1.16, drop: -0.24,
+      maybeCheckUpdate();
+      App.stage(document.getElementById('hero'), { get: function () { var ex = list[i] && MAP[list[i].exerciseId]; return ex ? { sex: App.state.profile.sex, move: ex.move, heat: {}, cloth: 'red' } : { sex: App.state.profile.sex, move: 'idle', heat: rec, cloth: 'red' }; }, sway: 14, zoom: 1.14, drop: -0.14,
         onFrame: function (f) { if (f.u < last && ++n % 3 === 0 && list.length) i = (i + 1) % Math.min(3, list.length); last = f.u; } });
     }
   };
@@ -74,7 +105,14 @@
       s.program.ahead = (s.program.ahead || 0) + 4 * n - week; App.toast('This week is now your easy week.');
       App.save(); App.refresh();
     },
-    adviceSwap: function (a) { a = a.split('|'); App.swapInPlan(a[0], a[1]); App.refresh(); App.toast(MAP[a[1]].name + ' is in your plan'); }
+    adviceSwap: function (a) { a = a.split('|'); App.swapInPlan(a[0], a[1]); App.refresh(); App.toast(MAP[a[1]].name + ' is in your plan'); },
+    discardAw: function () { App.confirm('Discard old session?', 'This clears the unfinished workout without saving it.', 'Discard', function () { App.state.activeWorkout = null; App.save(); App.refresh(); App.toast('Session discarded'); }); },
+    nextTip: function () { App.state.lastTipIdx = ((App.state.lastTipIdx || 0) + 1) % TIPS.length; App.save(); App.refresh(); },
+    notifyTip: function () {
+      var tip = TIPS[(Math.floor(App.now() / 864e5) + (App.state.lastTipIdx || 0)) % TIPS.length];
+      if (B && B.showNotification) { B.showNotification('IronPulse · ' + tip[0], tip[1]); App.toast('Tip sent to your notifications'); }
+      else App.toast(tip[0] + ': ' + tip[1]);
+    }
   });
   function keepScroll(f) { var b = document.getElementById('sheet-body'), t = b.scrollTop; f(); b.scrollTop = t; }
   App.keepSheet = keepScroll;

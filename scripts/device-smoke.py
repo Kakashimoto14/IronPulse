@@ -76,7 +76,7 @@ tap('Build my plan', 'Coming up.*'); shot('3-plan')
 # Saved data has to survive a restart
 adb('shell', 'am', 'force-stop', PKG)
 adb('shell', 'am', 'start', '-n', f'{PKG}/.MainActivity')
-find('Start', 90)
+find('Start|Train anyway', 90)
 
 # Body check: camera permission, live picture and the on-device detector
 tap('Progress', 'Take my first photos'); tap('Take my first photos', 'Open the camera')

@@ -1,6 +1,10 @@
 package com.kakashimoto.ironpulse;
 
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -484,4 +488,34 @@ public class IronPulseBridge {
             toneGen = null;
         }
     }
+
+    @JavascriptInterface
+    public void showNotification(final String title, final String body) {
+        activity.runOnUiThread(() -> {
+            try {
+                NotificationManager nm = (NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm == null) return;
+                String chId = "ironpulse_tips";
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    NotificationChannel ch = new NotificationChannel(chId, "Coach Tips & Rest Alerts", NotificationManager.IMPORTANCE_DEFAULT);
+                    nm.createNotificationChannel(ch);
+                }
+                Intent intent = new Intent(activity, MainActivity.class);
+                intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT : PendingIntent.FLAG_UPDATE_CURRENT;
+                PendingIntent pi = PendingIntent.getActivity(activity, 0, intent, flags);
+                Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                        ? new Notification.Builder(activity, chId)
+                        : new Notification.Builder(activity);
+                b.setContentTitle(title != null ? title : "IronPulse")
+                        .setContentText(body != null ? body : "")
+                        .setStyle(new Notification.BigTextStyle().bigText(body != null ? body : ""))
+                        .setSmallIcon(R.drawable.ic_mark)
+                        .setContentIntent(pi)
+                        .setAutoCancel(true);
+                nm.notify((int) (System.currentTimeMillis() & 0x7fff), b.build());
+            } catch (Exception ignored) {}
+        });
+    }
+
 }

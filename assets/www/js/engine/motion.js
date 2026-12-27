@@ -312,7 +312,7 @@
     return { P: [0, B + 0.1, 0.1], R: [-(90 - deg), 0, 0], S: [-5, 0, 0], N: 8, legs: both({ f: [0.26, 0.55], yaw: 14, k: [0.3, 0.8, 1] }), arms: both(o(a)) };
   }
   def('incline_press', { cam: [52, 12, 3.0, 0.82, 0.05], gear: function (g) { angledBench(g, 0.02, 38); twoDumbbells(g); },
-    pose: function (p) { return inclined(38, function () { return { g: [mix(0.2, 0.42, p), mix(1.43, 1.0, p), mix(0.02, 0.09, p)], a: [-1, 0, 0.3], e: [1, -0.7, 0.1], reach: -5 }; }); } });
+    pose: function (p) { return inclined(38, function () { return { g: [mix(0.18, 0.34, p), mix(1.42, 1.04, p), mix(0.06, 0.14, p)], a: norm([-0.92, 0, 0.38]), e: [0.85, -0.75, 0.25], reach: -4 }; }); } });
   def('incline_barbell', { cam: [52, 12, 3.0, 0.84, 0.05], gear: function (g) { angledBench(g, 0.02, 34); g.barbell(); },
     pose: function (p) { return inclined(34, function () { return { g: [0.36, mix(1.4, 0.94, p), mix(-0.03, 0.03, p)], a: OVER, e: [1, -0.6, 0.2], reach: -5 }; }); } });
   def('incline_curl', { lift: true, cam: [54, 10, 2.9, 0.8, 0.1], gear: function (g) { angledBench(g, 0.02, 58); twoDumbbells(g); },
@@ -335,8 +335,8 @@
   function floorHands(x, z, e, y, turn) { return both({ w: [x, 0.055 + (y || 0), z - 0.03], pt: norm([turn || 0, -0.02, 1]), pn: [0, -1, 0], e: e, flat: true }); }
   def('pushup', { cam: [62, 14, 2.9, 0.36, 0.05], hands: 'flat', pose: function (p) { return plank(mix(21, 7.5, p), 0, -0.93, floorHands(0.27, mix(0.44, 0.44, p), [0.7, 0.35, -1])); } });
   def('pushup_diamond', { cam: [42, 18, 2.9, 0.36, 0.05], hands: 'flat', pose: function (p) { return plank(mix(21, 8, p), 0, -0.93, floorHands(0.075, 0.42, [0.55, 0.3, -1], 0, -0.55)); } });
-  def('pushup_decline', { cam: [62, 14, 3.0, 0.42, 0.05], hands: 'flat', gear: function (g) { g.box(0, 0.2, -1.05, 0.6, 0.4, 0.42, 'box'); },
-    pose: function (p) { return plank(mix(4, -8, p), 0.4, -0.95, floorHands(0.28, 0.42, [0.8, 0.35, -1])); } });
+  def('pushup_decline', { cam: [62, 14, 3.0, 0.42, 0.05], hands: 'flat', gear: function (g) { g.box(0, 0.19, -1.02, 0.6, 0.38, 0.44, 'box'); },
+    pose: function (p) { return plank(mix(6, -5, p), 0.38, -0.94, floorHands(0.26, 0.42, [0.65, 0.3, -1])); } });
   def('pushup_incline', { cam: [62, 12, 3.0, 0.5, 0.05], hands: 'flat', gear: function (g) { g.box(0, 0.2, 0.42, 0.9, 0.4, 0.36, 'box'); },
     pose: function (p) { return plank(mix(38, 25, p), 0, -0.86, floorHands(0.27, 0.38, [0.7, 0.35, -1], 0.4)); } });
   def('pike_pushup', { cam: [66, 10, 2.9, 0.46, 0], hands: 'flat', pose: function (p) {
