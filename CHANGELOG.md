@@ -1,5 +1,12 @@
 # IronPulse Changelog
 
+## v3.3.0 — 2026-12-28
+- **Polished Masculine 3D Anatomy & Shading:** Resculpted `body-male.js` for a true athletic male V-taper (broader obliques/waist, trimmed hip flare, squared lower-outer pectorals with sternal cleft, thicker neck/upper traps, defined masculine jawline/chin/brow, fuller delts/forearms/quads/calves, and razor-clean shorts hems). Fixed `FS_BODY` ambient-occlusion normalization (`vMat.x / 255.0`) so muscle valleys and contours render with studio depth.
+- **Exact Muscle-Tap Picking Fix:** Replaced interpolating WebGL1 FBO color-ID picking with a zero-allocation, depth-windowed front-surface muscle voter in `stage.js`, eliminating false `Rear shoulders` picks and back-of-body bleed-through.
+- **Good vs. Bad Form 3D Toggle:** Added biomechanical form-fault animations (`BAD_FAULT`) for the top 16 compound lifts (bench press, incline press, push-ups, OHP, squats, deadlifts, RDL, rows, pull-ups, pulldowns, curls, lunges, plank) with an amber warning overlay.
+- **Native Lock-Screen Rest Timer:** Added `RestTimerReceiver.java` and `AlarmManager` scheduling in `IronPulseBridge.java`, plus `restEndAt` persistence in `activeWorkout` so rest alerts fire even when the screen is locked.
+- **3D Tutor, Planner & Coach Upgrades:** Added asymmetric eccentric/concentric curves, breathing/scapular motion, rep scrubber, `1× / 0.5× / 0.25×` speed, Superset badges, `W/D/F` set types, inline barbell plate calculator, per-exercise notes, Daily Coach Tip notifications, in-app Updates & Patch Notes viewer, and fixed the Sunday/rest-day CI emulator smoke test.
+
 ## Unreleased
 A rebuild of the whole app. Saved plans, sessions and records from earlier versions carry over.
 

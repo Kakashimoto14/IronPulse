@@ -55,14 +55,14 @@
 
   /* one exercise */
   App.actions.move = function (id) {
-    var ex = MAP[id], s = null, speeds = [1, 0.5, 0.25], spdIdx = 0, muscles = true, c = null, scrubbing = false; if (!ex) return;
+    var ex = MAP[id], s = null, speeds = [1, 0.5, 0.25], spdIdx = 0, muscles = true, badForm = false, hasBad = !!(root.IronPulseMotion.hasBadForm && root.IronPulseMotion.hasBadForm(ex.move)), c = null, scrubbing = false; if (!ex) return;
     var h = Coach.history(App.state, id), pts = h.map(function (x) { var b = Coach.best(x.sets, ex); return { t: x.date, v: b.weight > 0 ? App.w(Coach.e1rm(b.weight, b.reps)) : b.reps }; }), pr = App.state.prs[id], weighted = pr && pr.weight > 0;
     if (weighted) pts = pts.filter(function (p, i) { return Coach.best(h[i].sets, ex).weight > 0; });
     c = (root.IronPulseMotion.MOVES[ex.move].cam || [30, 6]);
     App.open({ label: ex.name, html: function () {
       var fav = App.state.favorites.indexOf(id) !== -1, p = Coach.normalizeProfile(App.state.profile), alts = Data.alternatives(id, p.gear, p.jointSafeguards).slice(0, 4), hid = p.avoid.indexOf(id) !== -1;
       return App.bar('', '<button type="button" class="link" style="padding:12px 14px" data-do="fav" data-arg="' + id + '">' + (fav ? 'Saved' : 'Save') + '</button>') + '<div class="scroll"><div class="stage" style="height:min(56vh, 520px)"><canvas role="img" aria-label="' + esc(ex.name) + ' shown in 3D"></canvas><div class="tools"><button type="button" data-do="mvFace" data-arg="' + c[0] + '">Best</button><button type="button" data-do="mvFace" data-arg="0">Front</button><button type="button" data-do="mvFace" data-arg="90">Side</button><button type="button" data-do="mvFace" data-arg="180">Back</button><button type="button" class="on" aria-pressed="true" data-do="mvHeat">Muscles</button></div><div class="over" style="pointer-events:none"><h1 style="font-size:32px">' + esc(ex.name) + '</h1><p class="lede" id="mv-phase" style="margin-top:8px">&nbsp;</p></div></div>' +
-        '<div class="tutor-bar"><button type="button" class="t-btn" id="mv-play" data-do="mvPlay" aria-label="Pause or play animation">Pause</button><input type="range" class="scrub" id="mv-scrub" min="0" max="999" value="0" aria-label="Scrub rep position"><button type="button" class="t-btn" id="mv-spd" data-do="mvSlow" aria-label="Change playback speed">1×</button></div>' +
+        '<div class="tutor-bar"><button type="button" class="t-btn" id="mv-play" data-do="mvPlay" aria-label="Pause or play animation">Pause</button><input type="range" class="scrub" id="mv-scrub" min="0" max="999" value="0" aria-label="Scrub rep position"><button type="button" class="t-btn" id="mv-spd" data-do="mvSlow" aria-label="Change playback speed">1×</button>' + (hasBad ? '<button type="button" class="t-btn" id="mv-bad" data-do="mvBad" aria-pressed="false">Bad form</button>' : '') + '</div>' + (hasBad ? '<div class="bad-banner" id="mv-bad-tip" hidden><b>Common mistake: ' + esc(ex.bad) + '.</b> ' + esc(ex.fix) + '</div>' : '') +
         '<div class="pad"><p style="margin-top:14px"><b class="hot">' + esc(App.list(App.muscles(ex.primary))) + '</b>' + (ex.secondary.length ? '<span class="dim">, helped by ' + esc(App.list(App.muscles(ex.secondary)).toLowerCase()) + '</span>' : '') + '</p><p class="dim small" style="margin-top:6px">' + (ex.gear.length ? 'Needs ' + App.list(ex.gear.map(function (g) { return Data.GEAR[g].toLowerCase(); })) : 'No equipment') + '</p></div>' +
         '<section class="block"><h2>How to do it</h2><ol class="stack" id="mv-cues">' + ex.cues.map(function (t, i) { return '<li class="cue-item" style="display:grid;grid-template-columns:28px 1fr;font-size:17px"><b class="wide" style="line-height:1.4">' + (i + 1) + '</b><span>' + esc(t) + '</span></li>'; }).join('') + '</ol></section>' +
         '<section class="block"><h2>Watch out for</h2><p style="font-size:17px"><b>' + esc(ex.bad) + '.</b> ' + esc(ex.fix) + '</p></section><section class="block"><h2>Breathing</h2><p style="font-size:17px">' + esc(ex.breath) + '</p></section>' +
@@ -70,7 +70,7 @@
         '<section class="block"><h2>Instead of this</h2><ul class="rows">' + alts.map(function (a) { return '<li><button type="button" class="row" data-do="move" data-arg="' + a.id + '">' + App.thumb(a) + '<div class="grow"><h3>' + esc(a.name) + '</h3><p>' + esc(App.list(App.muscles(a.primary))) + '</p></div></button></li>'; }).join('') + '</ul><div style="display:flex;gap:24px"><button type="button" class="link" data-do="toPlan" data-arg="' + id + '">Add to my plan</button><button type="button" class="link" data-do="avoid" data-arg="' + id + '">' + (hid ? 'Allow in my plans' : 'Never give me this') + '</button></div></section></div>'; },
       mount: function (el) {
         var ph = el.querySelector('#mv-phase'), sc = el.querySelector('#mv-scrub'), pb = el.querySelector('#mv-play'), cues = el.querySelectorAll('#mv-cues .cue-item'), was = '', lastStep = -1;
-        s = App.stage(el.querySelector('canvas'), { interactive: true, zoom: 1.04, drop: 0.12, get: function () { return { sex: App.state.profile.sex, move: ex.move, heat: muscles ? Stage.exerciseHeat(ex) : {}, cloth: 'black' }; }, onFrame: function (f) {
+        s = App.stage(el.querySelector('canvas'), { interactive: true, zoom: 1.04, drop: 0.12, get: function () { return { sex: App.state.profile.sex, move: ex.move, badForm: badForm, heat: muscles ? Stage.exerciseHeat(ex, badForm) : {}, cloth: 'black' }; }, onFrame: function (f) {
           var label = f.phase + (f.breath ? ' · ' + f.breath : '');
           if (label !== was) { was = label; ph.textContent = was || ' '; }
           if (sc && !scrubbing) sc.value = Math.round(f.u * 999);
@@ -85,6 +85,7 @@
         App.actions.mvPlay = function (_, b) { if (!s) return; var next = !s.isPlaying(); s.play(next); b.textContent = next ? 'Pause' : 'Play'; b.classList.toggle('on', !next); };
         App.actions.mvSlow = function (_, b) { spdIdx = (spdIdx + 1) % speeds.length; var sp = speeds[spdIdx]; if (s) s.speed(sp); b.textContent = sp + '×'; b.classList.toggle('on', sp < 1); };
         App.actions.mvHeat = function (_, b) { muscles = !muscles; b.classList.toggle('on', muscles); b.setAttribute('aria-pressed', muscles); };
+        App.actions.mvBad = function (_, b) { badForm = !badForm; b.classList.toggle('on', badForm); b.classList.toggle('warn', badForm); b.setAttribute('aria-pressed', badForm); b.textContent = badForm ? 'Good form' : 'Bad form'; var tip = el.querySelector('#mv-bad-tip'); if (tip) tip.hidden = !badForm; };
       } });
   };
   Object.assign(App.actions, {

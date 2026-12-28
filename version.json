@@ -1,7 +1,9 @@
 {
-  "version": "3.2.0",
-  "versionCode": 30200,
+  "version": "3.3.0",
+  "versionCode": 30300,
   "tag": "v3.2.0",
   "repo": "Kakashimoto14/IronPulse",
-  "releaseNotes": "v3.2.0 Studio Porcelain Mannequin Edition: Photorealistic Dual-View HD Studio Explorer (Male & Female Front + Back matte porcelain figures with interactive muscle tap & recovery glow), Bare-Hand Open-Finger & Bare-Foot 3D WebGL Porcelain Meshes (27.7k tris Male / 21.7k tris Female), Charcoal Training Shorts with Per-Pixel Red Drawstring & Female Racerback Sports Bra, Dark Studio Perspective Floor Grid, and Official IRONPULSE Red Pulse-Wave Header Branding."
+  "releaseNotes": "v3.2.0 Studio Porcelain Mannequin Edition: Photorealistic Dual-View HD Studio Explorer (Male & Female Front + Back matte porcelain figures with interactive muscle tap & recovery glow), Bare-Hand Open-Finger & Bare-Foot 3D WebGL Porcelain Meshes (27.7k tris Male / 21.7k tris Female), Charcoal Training Shorts with Per-Pixel Red Drawstring & Female Racerback Sports Bra, Dark Studio Perspective Floor Grid, and Official IRONPULSE Red Pulse-Wave Header Branding.",
+  "releaseDate": "2026-12-28",
+  "notes": "Polished masculine 3D anatomy & studio AO shading, fixed muscle-tap picking, Good vs. Bad Form 3D toggle (16 lifts), native lock-screen rest timer, superset/set-type/plate-calculator upgrades, daily coach tip notifications, and in-app patch notes."
 }

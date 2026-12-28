@@ -10,11 +10,12 @@
   }
   App.startSession = function (plan, index) {
     App.state.activeWorkout = { title: plan.title, focus: plan.focus, startedAt: App.now(), dayIndex: index, exercises: plan.exercises.map(makeItem), newPRs: [] };
-    at = 0; rest = ask = null; App.save(); N.vibrateSetDone(); App.openSession();
+    at = 0; rest = ask = null; N.cancelRestAlarm(); App.save(); N.vibrateSetDone(); App.openSession();
   };
   App.openSession = function () {
     if (!App.state.activeWorkout) return;
     if (at >= aw().exercises.length) at = 0;
+    if (aw().restEndAt && aw().restEndAt > App.now()) rest = { end: aw().restEndAt, total: aw().restTotal || 90 }; else { rest = null; aw().restEndAt = 0; }
     N.setKeepScreenOn(true); stageMove = '';
     page = App.open({ label: 'Workout', html: html, mount: mount, close: function () { N.setKeepScreenOn(false); clearInterval(ticker); page = null; stage = null; App.refresh(); } });
     ticker = setInterval(tick, 250);
@@ -74,7 +75,7 @@
     if (c) c.textContent = App.clock((App.now() - a.startedAt) / 1000);
     if (rest) {
       var l = Math.ceil((rest.end - App.now()) / 1000), r = document.getElementById('s-rest');
-      if (l <= 0) { rest = null; N.vibrateRestEnd(); if (App.state.sounds) N.playTone('rest'); foot(); }
+      if (l <= 0) { rest = null; a.restEndAt = 0; N.cancelRestAlarm(); N.vibrateRestEnd(); if (App.state.sounds) N.playTone('rest'); App.save(); foot(); }
       else if (r) { r.textContent = App.clock(l); document.getElementById('s-line').style.width = Math.min(100, l / rest.total * 100) + '%'; }
     }
     if (hold) {
@@ -105,6 +106,8 @@
     if (!s.isPR) N.vibrateSetDone();
     var restFor = s.warmup ? 45 : it.rest; rest = { end: App.now() + restFor * 1000, total: restFor };
     if (next() === -1 && it.sets.every(function (x) { return x.done; })) rest = null;
+    a.restEndAt = rest ? rest.end : 0; a.restTotal = rest ? rest.total : 0;
+    if (rest) N.scheduleRestAlarm(rest.end - App.now(), 'Rest complete', 'Next up: ' + ex.name); else N.cancelRestAlarm();
     App.save(); paint();
     var row = document.querySelector('#s-main .set.now') || document.querySelector('#s-main .set:last-child'); if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
@@ -142,7 +145,7 @@
       if (sug && open.length && sug.weight !== ask.set.weight) { open.forEach(function (s) { s.weight = sug.weight; }); ask.say = sug.say + ' ' + App.w(sug.weight) + ' ' + App.unit() + ' is set.'; } else ask.say = open.length ? 'Good. Same weight again.' : 'Noted. This sets your weights for next time.';
       App.save(); paint();
     },
-    restBy: function (n) { if (rest) { rest.end = Math.max(App.now() + 1000, rest.end + n * 1000); rest.total = Math.max(rest.total, (rest.end - App.now()) / 1000); tick(); } }, skipRest: function () { rest = null; ask = null; foot(); },
+    restBy: function (n) { if (rest) { var a = aw(); rest.end = Math.max(App.now() + 1000, rest.end + n * 1000); rest.total = Math.max(rest.total, (rest.end - App.now()) / 1000); a.restEndAt = rest.end; a.restTotal = rest.total; N.scheduleRestAlarm(rest.end - App.now(), 'Rest complete', 'Next up: ' + MAP[a.exercises[at].exerciseId].name); App.save(); tick(); } }, skipRest: function () { rest = null; ask = null; if (aw()) aw().restEndAt = 0; N.cancelRestAlarm(); App.save(); foot(); },
     hold: function (i) { i = Number(i); read(i); if (hold) { hold = null; paint(); return; } rest = null; ask = null; hold = { i: i, end: App.now() + aw().exercises[at].sets[i].reps * 1000 + 3000 }; App.toast('Get into position. Three seconds are added.'); paint(); },
     addSet: function () { var it = aw().exercises[at], l = it.sets[it.sets.length - 1]; it.sets.push({ warmup: false, weight: l.weight, reps: l.warmup ? it.repRange[0] : l.reps, rir: null, done: false, isPR: false }); App.save(); paint(); },
     cutSet: function () { aw().exercises[at].sets.pop(); App.save(); paint(); },
@@ -180,7 +183,7 @@
     dropLift: function () { var a = aw(), x = a.exercises.splice(at, 1)[0], was = at; at = Math.min(at, a.exercises.length - 1); App.rebuildRecord(x.exerciseId); App.save(); App.closeSheet(); paint(); App.toast(MAP[x.exerciseId].name + ' removed', function () { if (!aw()) return; aw().exercises.splice(was, 0, x); App.rebuildRecord(x.exerciseId); App.save(); paint(); }); },
     finish: function () {
       var a = aw(), n = 0, open = 0; a.exercises.forEach(function (it) { work(it).forEach(function (s) { if (s.done) n++; else open++; }); });
-      if (!n) return App.confirm('Nothing ticked yet', 'There is nothing to save. Close this session without logging it?', 'Close it', function () { App.state.activeWorkout = null; rest = ask = hold = null; App.save(); App.back(); }, 'Keep going');
+      if (!n) return App.confirm('Nothing ticked yet', 'There is nothing to save. Close this session without logging it?', 'Close it', function () { App.state.activeWorkout = null; rest = ask = hold = null; N.cancelRestAlarm(); App.save(); App.back(); }, 'Keep going');
       if (open) return App.confirm('Finish now?', App.plural(open, 'set') + ' not done. They will not count, and your next session still moves on.', 'Finish', finish, 'Keep going');
       finish();
     }
@@ -192,7 +195,7 @@
     s.sessions.push(rec);
     // The queue carries on from whichever session was done
     if (s.program) { var n = s.program.days.length; if (a.dayIndex != null) s.selectedDayIndex = (a.dayIndex + 1) % n; }
-    s.activeWorkout = null; rest = ask = hold = null; App.today = {}; App.save(); App.widget(); N.vibratePR(); if (App.state.sounds) N.playTone('pr');
+    s.activeWorkout = null; rest = ask = hold = null; N.cancelRestAlarm(); App.today = {}; App.save(); App.widget(); N.vibratePR(); if (App.state.sounds) N.playTone('pr');
     App.back(true);
     App.open({ label: 'Session done', html: function () {
       return '<div class="scroll"><div class="stage" style="height:44vh"><canvas aria-hidden="true"></canvas></div><div class="pad"><h1>' + esc(rec.title) + ', done.</h1><p class="lede" style="margin:10px 0 28px">' + (a.newPRs.length ? App.plural(a.newPRs.length, 'new record') + ' today.' : 'Red is what you worked. It will fade as you recover.') + '</p><div class="stats"><div><b>' + sets + '</b><span>' + (sets === 1 ? 'set' : 'sets') + '</span></div><div><b>' + App.fmt(App.w(vol)) + '</b><span>' + App.unit() + ' moved</span></div><div><b>' + Math.round(rec.durationSec / 60) + '</b><span>' + (Math.round(rec.durationSec / 60) === 1 ? 'minute' : 'minutes') + '</span></div></div>' +

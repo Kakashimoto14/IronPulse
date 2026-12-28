@@ -122,6 +122,12 @@
       if (root.IronPulseBridge && root.IronPulseBridge.vibrateRestEnd) root.IronPulseBridge.vibrateRestEnd();
       else if (navigator.vibrate) navigator.vibrate([90, 70, 90]);
     },
+    scheduleRestAlarm: function (ms, title, body) {
+      if (root.IronPulseBridge && root.IronPulseBridge.scheduleRestAlarm) root.IronPulseBridge.scheduleRestAlarm(Math.max(1000, Math.round(ms)), title || 'Rest complete', body || 'Time for your next set.');
+    },
+    cancelRestAlarm: function () {
+      if (root.IronPulseBridge && root.IronPulseBridge.cancelRestAlarm) root.IronPulseBridge.cancelRestAlarm();
+    },
     setKeepScreenOn: function (on) {
       if (root.IronPulseBridge && root.IronPulseBridge.setKeepScreenOn) root.IronPulseBridge.setKeepScreenOn(!!on);
     },

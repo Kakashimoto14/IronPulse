@@ -119,22 +119,20 @@
     'varying vec4 vHeat; varying vec2 vMat; uniform vec3 uCloth; uniform float uPulse; uniform vec3 uSkin;',
     'void main() {',
     '  vec3 N = normalize(vN), X = normalize(uCam - vP); if (dot(N, X) < -0.25) N = -N;',
-    '  float cloth = step(1.5, vMat.y); float ao = clamp(pow(vMat.x, 2.2) * 1.28, 0.0, 1.0);',
-    '  float valley = smoothstep(0.18, 0.85, ao);',
-    '  vec3 skinTone = uSkin * mix(0.76, 1.06, valley);',
-    '  vec3 clothTone = uCloth * mix(0.58, 1.04, valley);',
+    '  float cloth = step(1.5, vMat.y);',
+    '  float aoRaw = clamp(vMat.x / 255.0, 0.0, 1.0);',
+    '  float ao = clamp(pow(aoRaw, 1.75) * 1.18, 0.16, 1.0);',
+    '  float valley = smoothstep(0.24, 0.88, aoRaw);',
+    '  vec3 skinTone = uSkin * mix(0.68, 1.08, valley);',
+    '  vec3 clothTone = uCloth * mix(0.56, 1.04, valley);',
     '  vec3 base = mix(skinTone, clothTone, cloth);',
-    '  float h = vHeat.a * mix(1.0, 0.75, cloth); base = mix(base, vHeat.rgb * mix(0.58, 1.08, valley), h);',
-    '  vec3 c = shade(base, ao, mix(26.0, 18.0, cloth), mix(0.085, 0.09, cloth), N, X);',
+    '  float h = vHeat.a * mix(1.0, 0.72, cloth); base = mix(base, vHeat.rgb * mix(0.56, 1.10, valley), h);',
+    '  vec3 c = shade(base, ao, mix(30.0, 20.0, cloth), mix(0.095, 0.085, cloth), N, X);',
     '  float edge = pow(1.0 - max(dot(N, X), 0.0), 2.1);',
-    '  c += vHeat.rgb * h * ao * (0.035 + 0.085 * uPulse + 0.055 * edge * uPulse);',
+    '  c += vHeat.rgb * h * ao * (0.04 + 0.09 * uPulse + 0.06 * edge * uPulse);',
     '  c += cloth * uCloth * edge * 0.14 * ao;',
     '  gl_FragColor = vec4(tone(c), 1.0);',
     '}'].join('\n');
-  var VS_PICK = ['precision highp float;', SKIN,
-    'attribute vec4 aHeat; uniform mat4 uVP; varying vec4 vId;',
-    'void main() { vec3 P, N; skin(P, N); vId = aHeat; gl_Position = uVP * vec4(P, 1.0); }'].join('\n');
-  var FS_PICK = 'precision highp float; varying vec4 vId; void main() { gl_FragColor = vId; }';
   var FS_PROP = [LIGHTING,
     'uniform vec3 uColor; uniform vec2 uSurf; uniform float uFloor; uniform vec3 uFloorCol; varying vec3 vO;',
     'void main() {',
@@ -255,7 +253,7 @@
     options = options || {};
     var gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: !!options.still, powerPreference: 'high-performance' });
     if (!gl) return null;
-    var P = { body: program(gl, VS_BODY, FS_BODY), prop: program(gl, VS_PROP, FS_PROP), bodyD: program(gl, VS_BODY_DEPTH, FS_DEPTH), propD: program(gl, VS_PROP_DEPTH, FS_DEPTH), pick: program(gl, VS_PICK, FS_PICK) };
+    var P = { body: program(gl, VS_BODY, FS_BODY), prop: program(gl, VS_PROP, FS_PROP), bodyD: program(gl, VS_BODY_DEPTH, FS_DEPTH), propD: program(gl, VS_PROP_DEPTH, FS_DEPTH) };
     if (!P.body || !P.prop || !P.bodyD || !P.propD) return null;
     var SM = 1024, tex = gl.createTexture(), fb = gl.createFramebuffer(), rb = gl.createRenderbuffer();
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SM, SM, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
@@ -273,9 +271,7 @@
     function model(sex) {
       if (models[sex]) return models[sex];
       var b = loadBody(sex); if (!b) return null;
-      var pid = new Uint8Array(b.nv * 4);
-      for (var i = 0; i < b.nv; i++) { var o = i * 4; pid[o] = b.muscle[o + 1] > 40 ? b.muscle[o] : 0; pid[o + 3] = 255; }
-      return (models[sex] = { body: b, bone: buffer(b.bones), weight: buffer(b.weights), mat: buffer(b.mat), pid: buffer(pid), idx: buffer(b.idx, gl.ELEMENT_ARRAY_BUFFER), hands: {} });
+      return (models[sex] = { body: b, bone: buffer(b.bones), weight: buffer(b.weights), mat: buffer(b.mat), idx: buffer(b.idx, gl.ELEMENT_ARRAY_BUFFER), hands: {} });
     }
     function hands(m, l, r) { var k = l + r; if (!m.hands[k]) { var s = handShape(m.body, l, r); m.hands[k] = { pos: buffer(s.pos), nor: buffer(s.nor) }; } return m.hands[k]; }
     // Muscle colours are written per vertex, so edges between muscles stay soft
@@ -325,7 +321,8 @@
       var mv = Motion.MOVES[state.move] || Motion.MOVES.idle, sex = state.sex === 'female' ? 'female' : 'male', m = model(sex);
       if (!m) return null;
       var k = Motion.SCALE[sex], ph = Motion.repPhase(mv, u);
-      var W = Motion.solve(m.body.joints, mv.pose(ph.p), k, { time: time, effort: ph.effort || 0, idle: !!mv.idle, still: !!options.still });
+      var goal = (state.badForm && Motion.badPose) ? Motion.badPose(state.move, mv, ph.p) : mv.pose(ph.p);
+      var W = Motion.solve(m.body.joints, goal, k, { time: time, effort: ph.effort || 0, idle: !!mv.idle, still: !!options.still });
       if (curMove !== state.move) {
         var first = !curMove;
         if (!first && !options.still && last && last.W) { prevW = last.W; blendT = 0; }
@@ -378,32 +375,47 @@
       return { p: ph.p, phase: ph.phase, breath: ph.breath || '', effort: ph.effort || 0, step: ph.step || 0, u: u };
     }
 
-    // Instant pixel-exact GPU Color-ID muscle picking (reuses offscreen FBO on tap)
+    // Zero-allocation front-surface depth-windowed muscle picking (eliminates WebGL1 interpolation & back-bleed bugs)
     function pick(x, y) {
-      if (!last || !P.pick || !last.m || !last.hb) return null;
-      var cw = canvas.clientWidth || 1, ch = canvas.clientHeight || 1;
-      var px = Math.max(0, Math.min(SM - 1, Math.round(x / cw * SM)));
-      var py = Math.max(0, Math.min(SM - 1, Math.round((1 - y / ch) * SM)));
-      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-      gl.viewport(0, 0, SM, SM);
-      gl.enable(gl.SCISSOR_TEST);
-      gl.scissor(Math.max(0, px - 2), Math.max(0, py - 2), 5, 5);
-      gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
-      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      gl.useProgram(P.pick.p);
-      gl.uniformMatrix4fv(P.pick.u.uVP, false, last.vp);
-      gl.uniform4fv(P.pick.u.uDQ, dq);
-      attr(0, last.hb.pos, 3, gl.FLOAT); attr(1, last.hb.nor, 3, gl.BYTE, true);
-      attr(2, last.m.bone, 4, gl.UNSIGNED_BYTE); attr(3, last.m.weight, 4, gl.UNSIGNED_BYTE, true);
-      attr(5, last.m.pid, 4, gl.UNSIGNED_BYTE, true);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, last.m.idx);
-      gl.drawElements(gl.TRIANGLES, last.m.body.count, gl.UNSIGNED_SHORT, 0);
-      var buf = new Uint8Array(4);
-      gl.readPixels(px, py, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, buf);
-      gl.disable(gl.SCISSOR_TEST);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      for (var i = 2; i < 6; i++) gl.disableVertexAttribArray(i);
-      return buf[0] > 0 && buf[0] <= MUSCLE_KEYS.length ? MUSCLE_KEYS[buf[0] - 1] : null;
+      if (!last || !last.m) return null;
+      var b = last.m.body, cw = canvas.clientWidth || 1, ch = canvas.clientHeight || 1, vp = last.vp, q = dq, eye = last.eye;
+      var ex = eye[0], ey = eye[1], ez = eye[2], pos = b.pos, bones = b.bones, mus = b.muscle;
+      var vp0 = vp[0], vp1 = vp[1], vp3 = vp[3], vp4 = vp[4], vp5 = vp[5], vp7 = vp[7];
+      var vp8 = vp[8], vp9 = vp[9], vp11 = vp[11], vp12 = vp[12], vp13 = vp[13], vp15 = vp[15];
+      var cand = [], minD = 1e9, rad = 18;
+      for (var i = 0; i < b.nv; i += 2) {
+        var o = i * 4, bi = bones[o] * 8;
+        var rx = q[bi], ry = q[bi + 1], rz = q[bi + 2], rw = q[bi + 3];
+        var dx = q[bi + 4], dy = q[bi + 5], dz = q[bi + 6], dw = q[bi + 7];
+        var vx = pos[i * 3], vy = pos[i * 3 + 1], vz = pos[i * 3 + 2];
+        // qRot(r, v) + 2*(rw*d - dw*r + cross(r, d))
+        var cx1 = ry * vz - rz * vy + rw * vx, cy1 = rz * vx - rx * vz + rw * vy, cz1 = rx * vy - ry * vx + rw * vz;
+        var px = vx + 2 * (ry * cz1 - rz * cy1) + 2 * (rw * dx - dw * rx + ry * dz - rz * dy);
+        var py = vy + 2 * (rz * cx1 - rx * cz1) + 2 * (rw * dy - dw * ry + rz * dx - rx * dz);
+        var pz = vz + 2 * (rx * cy1 - ry * cx1) + 2 * (rw * dz - dw * rz + rx * dy - ry * dx);
+        var cw4 = vp3 * px + vp7 * py + vp11 * pz + vp15;
+        if (cw4 <= 0.05) continue;
+        var sx = ((vp0 * px + vp4 * py + vp8 * pz + vp12) / cw4 * 0.5 + 0.5) * cw;
+        var ddx = sx - x; if (ddx < -rad || ddx > rad) continue;
+        var sy = (0.5 - (vp1 * px + vp5 * py + vp9 * pz + vp13) / cw4 * 0.5) * ch;
+        var ddy = sy - y; if (ddy < -rad || ddy > rad) continue;
+        var dd = Math.hypot(ddx, ddy); if (dd > rad) continue;
+        var dist = Math.hypot(px - ex, py - ey, pz - ez);
+        if (dist < minD) minD = dist;
+        cand.push(o, dd, dist);
+      }
+      if (!cand.length) return null;
+      var votes = new Float32Array(MUSCLE_KEYS.length + 1), zLim = minD + 0.075;
+      for (var c = 0; c < cand.length; c += 3) {
+        if (cand[c + 2] > zLim) continue;
+        var co = cand[c], prox = 1.0 - cand[c + 1] / (rad + 2);
+        var m1 = mus[co], w1 = mus[co + 1], m2 = mus[co + 2], w2 = mus[co + 3];
+        if (m1 > 0 && m1 <= MUSCLE_KEYS.length && w1 > 32) votes[m1] += w1 * prox;
+        if (m2 > 0 && m2 <= MUSCLE_KEYS.length && w2 > 48) votes[m2] += w2 * prox * 0.7;
+      }
+      var best = 0, bv = 0;
+      for (var k = 1; k < votes.length; k++) if (votes[k] > bv) { bv = votes[k]; best = k; }
+      return best > 0 ? MUSCLE_KEYS[best - 1] : null;
     }
 
     /* touch */
@@ -466,9 +478,14 @@
   }
 
   // Colours for muscles in a given exercise
-  function exerciseHeat(ex) {
+  function exerciseHeat(ex, bad) {
     var h = {};
     if (!ex) return h;
+    if (bad) {
+      (ex.secondary || []).forEach(function (m) { h[m] = [215, 118, 16, 0.55]; });
+      (ex.primary || []).forEach(function (m) { h[m] = [235, 92, 12, 0.96]; });
+      return h;
+    }
     (ex.secondary || []).forEach(function (m) { h[m] = [150, 26, 18, 0.5]; });
     (ex.primary || []).forEach(function (m) { h[m] = [172, 5, 3, 0.96]; });
     return h;

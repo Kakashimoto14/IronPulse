@@ -1,6 +1,7 @@
 package com.kakashimoto.ironpulse;
 
 import android.app.Activity;
+import android.app.AlarmManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -518,4 +519,54 @@ public class IronPulseBridge {
         });
     }
 
+
+    @JavascriptInterface
+    public void scheduleRestAlarm(final long delayMs, final String title, final String body) {
+        if (delayMs <= 0) { cancelRestAlarm(); return; }
+        activity.runOnUiThread(() -> {
+            try {
+                AlarmManager am = (AlarmManager) activity.getSystemService(Context.ALARM_SERVICE);
+                if (am == null) return;
+                Intent intent = new Intent(activity, RestTimerReceiver.class);
+                intent.putExtra("title", title != null ? title : "Rest complete");
+                intent.putExtra("body", body != null ? body : "Time for your next set.");
+                int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                        ? PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+                        : PendingIntent.FLAG_UPDATE_CURRENT;
+                PendingIntent pi = PendingIntent.getBroadcast(activity, RestTimerReceiver.NOTIF_ID, intent, flags);
+                long triggerAt = System.currentTimeMillis() + delayMs;
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                    } else {
+                        am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                    }
+                } catch (SecurityException se) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                    } else {
+                        am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                    }
+                }
+            } catch (Exception ignored) {}
+        });
+    }
+
+    @JavascriptInterface
+    public void cancelRestAlarm() {
+        activity.runOnUiThread(() -> {
+            try {
+                AlarmManager am = (AlarmManager) activity.getSystemService(Context.ALARM_SERVICE);
+                if (am == null) return;
+                Intent intent = new Intent(activity, RestTimerReceiver.class);
+                int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                        ? PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+                        : PendingIntent.FLAG_UPDATE_CURRENT;
+                PendingIntent pi = PendingIntent.getBroadcast(activity, RestTimerReceiver.NOTIF_ID, intent, flags);
+                am.cancel(pi);
+                NotificationManager nm = (NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) nm.cancel(RestTimerReceiver.NOTIF_ID);
+            } catch (Exception ignored) {}
+        });
+    }
 }

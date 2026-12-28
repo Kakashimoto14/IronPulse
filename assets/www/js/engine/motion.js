@@ -558,7 +558,38 @@
     return { p: 0.008 * Math.sin(e4 * Math.PI), phase: 'Reset', breath: 'Inhale', effort: 0.15, step: 0 };
   }
 
-  var api = { BONES: BONES, BONE_INDEX: BONE_INDEX, MOVES: M, solve: solve, blend: blend, toDualQuats: toDualQuats, repPhase: repPhase, SCALE: { male: 1, female: 0.888 },
+
+  // Biomechanical form-fault overlays for the top 16 compound lifts (Good vs. Bad Form toggle)
+  var BAD_FAULT = {
+    bench_press: function (g, p) { g.spine = (g.spine || 0) - 10 * p; if (g.elL) g.elL = [g.elL[0] + 0.08, g.elL[1] + 0.14, g.elL[2]]; if (g.elR) g.elR = [g.elR[0] - 0.08, g.elR[1] + 0.14, g.elR[2]]; },
+    db_bench: function (g, p) { g.spine = (g.spine || 0) - 10 * p; if (g.elL) g.elL = [g.elL[0] + 0.09, g.elL[1] + 0.14, g.elL[2]]; if (g.elR) g.elR = [g.elR[0] - 0.09, g.elR[1] + 0.14, g.elR[2]]; },
+    incline_press: function (g, p) { g.spine = (g.spine || 0) - 9 * p; if (g.elL) g.elL = [g.elL[0] + 0.08, g.elL[1] + 0.13, g.elL[2]]; if (g.elR) g.elR = [g.elR[0] - 0.08, g.elR[1] + 0.13, g.elR[2]]; },
+    pushup: function (g, p) { if (g.hip) g.hip = [g.hip[0], g.hip[1] - 0.11, g.hip[2]]; g.spine = (g.spine || 0) - 20; g.head = (g.head || 0) + 20; if (g.elL) g.elL = [g.elL[0] + 0.12, g.elL[1] + 0.08, g.elL[2]]; if (g.elR) g.elR = [g.elR[0] - 0.12, g.elR[1] + 0.08, g.elR[2]]; },
+    pushup_decline: function (g, p) { if (g.hip) g.hip = [g.hip[0], g.hip[1] - 0.12, g.hip[2]]; g.spine = (g.spine || 0) - 22; g.head = (g.head || 0) + 22; if (g.elL) g.elL = [g.elL[0] + 0.12, g.elL[1] + 0.08, g.elL[2]]; if (g.elR) g.elR = [g.elR[0] - 0.12, g.elR[1] + 0.08, g.elR[2]]; },
+    ohp: function (g, p) { g.lean = (g.lean || 0) - 18 * p; g.spine = (g.spine || 0) - 14 * p; g.head = (g.head || 0) + 14 * p; if (g.elL) g.elL = [g.elL[0] + 0.12, g.elL[1], g.elL[2] - 0.08]; if (g.elR) g.elR = [g.elR[0] - 0.12, g.elR[1], g.elR[2] - 0.08]; },
+    squat: function (g, p) { g.lean = (g.lean || 0) + 20 * p; g.spine = (g.spine || 0) + 16 * p; g.knL = [-0.28 * p, 0, 1]; g.knR = [0.28 * p, 0, 1]; },
+    goblet_squat: function (g, p) { g.lean = (g.lean || 0) + 18 * p; g.spine = (g.spine || 0) + 18 * p; g.knL = [-0.26 * p, 0, 1]; g.knR = [0.26 * p, 0, 1]; },
+    deadlift: function (g, p) { g.spine = (g.spine || 0) + 28 * (1 - p * 0.55); g.lean = (g.lean || 0) + 10 * (1 - p * 0.5); g.head = (g.head || 0) - 22; },
+    rdl: function (g, p) { g.spine = (g.spine || 0) + 28 * p; g.head = (g.head || 0) - 20 * p; },
+    row: function (g, p) { g.spine = (g.spine || 0) + 24; g.lean = (g.lean || 0) - 18 * p; g.head = (g.head || 0) - 16; },
+    pullup: function (g, p) { g.lean = (g.lean || 0) - 16 * p; g.spine = (g.spine || 0) - 12 * p; g.head = (g.head || 0) + 18 * p; },
+    pulldown: function (g, p) { g.lean = (g.lean || 0) - 22 * p; g.spine = (g.spine || 0) - 14 * p; },
+    barbell_curl: function (g, p) { g.lean = (g.lean || 0) - 22 * p; g.spine = (g.spine || 0) - 12 * p; if (g.elL) g.elL = [g.elL[0], g.elL[1] + 0.08 * p, g.elL[2] + 0.14 * p]; if (g.elR) g.elR = [g.elR[0], g.elR[1] + 0.08 * p, g.elR[2] + 0.14 * p]; },
+    lunge: function (g, p) { g.lean = (g.lean || 0) + 20 * p; g.spine = (g.spine || 0) + 12 * p; g.knL = [-0.26 * p, 0, 1]; },
+    plank: function (g, p) { if (g.hip) g.hip = [g.hip[0], g.hip[1] - 0.14, g.hip[2]]; g.spine = (g.spine || 0) - 20; g.head = (g.head || 0) + 22; }
+  };
+  function hasBadForm(name) { return !!BAD_FAULT[name]; }
+  function badPose(name, mv, p) {
+    var g = mv.pose(p);
+    var fn = BAD_FAULT[name];
+    if (fn) {
+      g = Object.assign({}, g);
+      fn(g, p);
+    }
+    return g;
+  }
+
+  var api = { BONES: BONES, BONE_INDEX: BONE_INDEX, MOVES: M, solve: solve, blend: blend, toDualQuats: toDualQuats, repPhase: repPhase, hasBadForm: hasBadForm, badPose: badPose, SCALE: { male: 1, female: 0.888 },
     v: { add: add, sub: sub, mul: mul, dot: dot, cross: cross, norm: norm, len: len, qRot: qRot } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.IronPulseMotion = api;
