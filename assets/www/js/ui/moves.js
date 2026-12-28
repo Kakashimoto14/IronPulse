@@ -71,7 +71,7 @@
       mount: function (el) {
         var ph = el.querySelector('#mv-phase'), sc = el.querySelector('#mv-scrub'), pb = el.querySelector('#mv-play'), cues = el.querySelectorAll('#mv-cues .cue-item'), was = '', lastStep = -1;
         s = App.stage(el.querySelector('canvas'), { interactive: true, zoom: 1.04, drop: 0.12, get: function () { return { sex: App.state.profile.sex, move: ex.move, badForm: badForm, heat: muscles ? Stage.exerciseHeat(ex, badForm) : {}, cloth: 'black' }; }, onFrame: function (f) {
-          var label = f.phase + (f.breath ? ' · ' + f.breath : '');
+          var label = badForm ? ('Bad form · ' + ex.bad) : (f.phase + (f.breath ? ' · ' + f.breath : ''));
           if (label !== was) { was = label; ph.textContent = was || ' '; }
           if (sc && !scrubbing) sc.value = Math.round(f.u * 999);
           var ci = cues.length ? Math.min(cues.length - 1, Math.floor((f.step || 0) / 3 * cues.length)) : -1;

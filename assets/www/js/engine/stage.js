@@ -72,10 +72,10 @@
   ].join('\n');
   var VS_BODY = ['precision highp float;', SKIN,
     'attribute vec2 aMat; attribute vec4 aHeat; uniform mat4 uVP; uniform mat4 uLP; uniform float uEffort;',
-    'varying vec3 vP; varying vec3 vN; varying vec4 vHeat; varying vec2 vMat; varying vec4 vL;',
+    'varying vec3 vP; varying vec3 vN; varying vec4 vHeat; varying vec2 vMat; varying vec4 vL; varying vec3 vBindP;',
     'void main() { vec3 P, N; skin(P, N); vec3 nU = normalize(N); float cloth = step(1.5, aMat.y);',
-    '  P += nU * (aHeat.a * uEffort * 0.0022 * (1.0 - cloth * 0.7));',
-    '  vP = P; vN = N; vHeat = aHeat; vMat = aMat; vL = uLP * vec4(P + nU * 0.006, 1.0); gl_Position = uVP * vec4(P, 1.0); }'].join('\n');
+    '  P += nU * (aHeat.a * uEffort * 0.0024 * (1.0 - cloth * 0.7));',
+    '  vP = P; vN = N; vHeat = aHeat; vMat = aMat; vBindP = aPos; vL = uLP * vec4(P + nU * 0.006, 1.0); gl_Position = uVP * vec4(P, 1.0); }'].join('\n');
   var VS_PROP = ['precision highp float;',
     'attribute vec3 aPos; attribute vec3 aNor; uniform mat4 uM; uniform mat4 uVP; uniform mat4 uLP;',
     'varying vec3 vP; varying vec3 vN; varying vec4 vL; varying vec3 vO;',
@@ -116,21 +116,62 @@
     '}'
   ].join('\n');
   var FS_BODY = [LIGHTING,
-    'varying vec4 vHeat; varying vec2 vMat; uniform vec3 uCloth; uniform float uPulse; uniform vec3 uSkin;',
+    'varying vec4 vHeat; varying vec2 vMat; varying vec3 vBindP; uniform vec3 uCloth; uniform float uPulse; uniform vec3 uSkin; uniform float uSex;',
+    'float fiberPattern(vec3 bp) {',
+    '  float ax = abs(bp.x), y = bp.y, z = bp.z;',
+    '  // Anatomically oriented 3D muscle-fiber striations per region',
+    '  float pec = sin((y - ax * 0.22) * 285.0 + sin(ax * 55.0) * 0.6);',
+    '  float backV = sin((y * 0.68 + ax * 0.72) * 255.0);',
+    '  float limb = sin((ax * 0.86 + z * 0.52) * 305.0 + y * 24.0);',
+    '  float core = sin((ax * 0.88 + y * 0.35) * 265.0);',
+    '  float isTorso = 1.0 - smoothstep(0.17, 0.23, ax);',
+    '  float isUpper = smoothstep(1.16, 1.24, y) * (1.0 - smoothstep(1.42, 1.48, y));',
+    '  float isFront = smoothstep(-0.01, 0.05, z);',
+    '  float torsoF = mix(backV, mix(core, pec, isUpper), isFront);',
+    '  float f = mix(limb, torsoF, isTorso * smoothstep(0.88, 0.96, y));',
+    '  float f2 = sin((y * 0.45 - ax * 0.82 + z * 0.38) * 510.0) * 0.32;',
+    '  return clamp(0.5 + 0.38 * f + 0.12 * f2, 0.0, 1.0);',
+    '}',
     'void main() {',
     '  vec3 N = normalize(vN), X = normalize(uCam - vP); if (dot(N, X) < -0.25) N = -N;',
-    '  float cloth = step(1.5, vMat.y);',
+    '  vec3 bp = vBindP; float ax = abs(bp.x), y = bp.y, z = bp.z;',
+    '  // Razor-sharp per-pixel athletic shorts & female racerback sports bra (matches IronPulse reference sheet)',
+    '  float yTop = mix(1.002, 0.912, uSex), yBot = mix(0.755, 0.700, uSex), xMax = mix(0.225, 0.205, uSex);',
+    '  float waistDip = 0.008 * smoothstep(0.04, 0.11, z) * (1.0 - smoothstep(0.03, 0.11, ax));',
+    '  float shorts = smoothstep(yBot - 0.003, yBot + 0.003, y) * (1.0 - smoothstep(yTop - waistDip - 0.003, yTop - waistDip + 0.003, y)) * (1.0 - smoothstep(xMax - 0.005, xMax + 0.005, ax));',
+    '  float wb = shorts * smoothstep(yTop - waistDip - 0.030, yTop - waistDip - 0.025, y);',
+    '  // Red drawstring knot + twin cords at front waistband',
+    '  float cordX = min(abs(bp.x - 0.012), abs(bp.x + 0.012));',
+    '  float cords = shorts * smoothstep(0.07, 0.11, z) * (1.0 - smoothstep(0.0045, 0.007, cordX)) * smoothstep(yTop - 0.095, yTop - 0.088, y) * (1.0 - smoothstep(yTop - 0.014, yTop - 0.008, y));',
+    '  float knot = shorts * smoothstep(0.07, 0.11, z) * (1.0 - smoothstep(0.012, 0.017, length(vec2(bp.x, (y - (yTop - 0.020)) * 1.4))));',
+    '  float notch = shorts * smoothstep(xMax - 0.085, xMax - 0.055, ax) * (1.0 - smoothstep(yBot + 0.024, yBot + 0.030, y)) * (1.0 - smoothstep(0.012, 0.018, abs(z - 0.012)));',
+    '  float redTrim = clamp(max(max(cords, knot), notch), 0.0, 1.0);',
+    '  // Female charcoal-black racerback sports bra',
+    '  float braBand = uSex * smoothstep(1.092, 1.098, y) * (1.0 - smoothstep(1.242, 1.248, y)) * (1.0 - smoothstep(0.175, 0.185, ax));',
+    '  float braBackCut = smoothstep(-0.01, 0.03, z) + (1.0 - smoothstep(0.052 + max(0.0, 1.24 - y) * 0.42, 0.062 + max(0.0, 1.24 - y) * 0.42, ax));',
+    '  float braStraps = uSex * smoothstep(1.23, 1.24, y) * (1.0 - smoothstep(1.345, 1.355, y)) * smoothstep(0.048, 0.054, ax) * (1.0 - smoothstep(0.088, 0.094, ax)) * (1.0 - smoothstep(-0.08, -0.09, z));',
+    '  float bra = clamp(braBand * clamp(braBackCut, 0.0, 1.0) + braStraps, 0.0, 1.0);',
+    '  float cloth = clamp(max(shorts, bra), 0.0, 1.0);',
     '  float aoRaw = clamp(vMat.x / 255.0, 0.0, 1.0);',
-    '  float ao = clamp(pow(aoRaw, 1.75) * 1.18, 0.16, 1.0);',
+    '  float ao = clamp(pow(aoRaw, 1.65) * 1.15, 0.18, 1.0);',
     '  float valley = smoothstep(0.24, 0.88, aoRaw);',
-    '  vec3 skinTone = uSkin * mix(0.68, 1.08, valley);',
-    '  vec3 clothTone = uCloth * mix(0.56, 1.04, valley);',
+    '  float fib = fiberPattern(bp);',
+    '  float headMask = smoothstep(1.46, 1.54, y) * (1.0 - smoothstep(0.11, 0.14, ax));',
+    '  float skinFib = mix(1.0, 0.93 + 0.11 * fib, (1.0 - headMask) * (1.0 - cloth));',
+    '  vec3 skinTone = uSkin * mix(0.72, 1.07, valley) * skinFib;',
+    '  float rib = 1.0 - 0.10 * wb * sin(y * 620.0);',
+    '  vec3 clothCol = mix(uCloth * rib, vec3(0.72, 0.04, 0.03), redTrim);',
+    '  vec3 clothTone = clothCol * mix(0.62, 1.04, valley);',
     '  vec3 base = mix(skinTone, clothTone, cloth);',
-    '  float h = vHeat.a * mix(1.0, 0.72, cloth); base = mix(base, vHeat.rgb * mix(0.56, 1.10, valley), h);',
-    '  vec3 c = shade(base, ao, mix(30.0, 20.0, cloth), mix(0.095, 0.085, cloth), N, X);',
-    '  float edge = pow(1.0 - max(dot(N, X), 0.0), 2.1);',
-    '  c += vHeat.rgb * h * ao * (0.04 + 0.09 * uPulse + 0.06 * edge * uPulse);',
-    '  c += cloth * uCloth * edge * 0.14 * ao;',
+    '  float h = vHeat.a * mix(1.0, 0.55, cloth);',
+    '  // Vivid flexing anatomical muscle fibers on active / highlighted muscles',
+    '  float activeFib = mix(0.66, 1.22, fib);',
+    '  vec3 heatCol = vHeat.rgb * mix(0.58, 1.08, valley) * activeFib;',
+    '  base = mix(base, heatCol, h);',
+    '  vec3 c = shade(base, ao, mix(28.0, 18.0, cloth), mix(0.095, 0.075, cloth), N, X);',
+    '  float edge = pow(1.0 - max(dot(N, X), 0.0), 2.2);',
+    '  c += vHeat.rgb * h * ao * activeFib * (0.04 + 0.095 * uPulse + 0.06 * edge * uPulse);',
+    '  c += cloth * uCloth * edge * 0.16 * ao;',
     '  gl_FragColor = vec4(tone(c), 1.0);',
     '}'].join('\n');
   var FS_PROP = [LIGHTING,
@@ -369,7 +410,7 @@
       if (eye[1] > 0.01) drawShape(P.prop, { shape: 'floor', m: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) });
       gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(P.prop.u.uFloor, 0);
       gear.list.forEach(function (it) { var a = MATERIAL[it.mat] || MATERIAL.frame; gl.uniform3fv(P.prop.u.uColor, a[0]); gl.uniform2f(P.prop.u.uSurf, a[1], a[2]); drawShape(P.prop, it); });
-      common(P.body); gl.uniform3fv(P.body.u.uSkin, [0.54, 0.53, 0.52]); gl.uniform3fv(P.body.u.uCloth, state.cloth === 'black' ? [0.024, 0.024, 0.027] : [0.52, 0.017, 0.011]); gl.uniform1f(P.body.u.uPulse, ph.effort != null ? ph.effort : ph.p); gl.uniform1f(P.body.u.uEffort, ph.effort != null ? ph.effort : ph.p);
+      common(P.body); gl.uniform3fv(P.body.u.uSkin, [0.58, 0.59, 0.61]); gl.uniform3fv(P.body.u.uCloth, [0.032, 0.034, 0.038]); gl.uniform1f(P.body.u.uSex, sex === 'female' ? 1.0 : 0.0); gl.uniform1f(P.body.u.uPulse, ph.effort != null ? ph.effort : ph.p); gl.uniform1f(P.body.u.uEffort, ph.effort != null ? ph.effort : ph.p);
       drawBody(P.body, m, hb, false);
       last = { vp: vp, W: W, sex: sex, eye: eye, hb: hb, m: m };
       return { p: ph.p, phase: ph.phase, breath: ph.breath || '', effort: ph.effort || 0, step: ph.step || 0, u: u };
@@ -418,11 +459,18 @@
       return best > 0 ? MUSCLE_KEYS[best - 1] : null;
     }
 
-    /* touch */
-    var drag = null, pinch = 0;
+    /* touch (suppresses synthetic mouse events after touch so single tap never double-toggles a muscle) */
+    var drag = null, pinch = 0, lastTouch = 0;
     function pt(e) { var t = e.touches ? e.touches[0] : e; return [t.clientX, t.clientY]; }
-    function down(e) { if (e.touches && e.touches.length === 2) { drag = null; pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); return; } var p = pt(e); drag = { x: p[0], y: p[1], sx: p[0], sy: p[1], far: 0, mode: e.touches ? null : 'turn' }; }
+    function down(e) {
+      if (e.type === 'touchstart') lastTouch = Date.now();
+      else if (Date.now() - lastTouch < 700) return;
+      if (e.touches && e.touches.length === 2) { drag = null; pinch = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); return; }
+      var p = pt(e); drag = { x: p[0], y: p[1], sx: p[0], sy: p[1], far: 0, mode: e.touches ? null : 'turn' };
+    }
     function move(e) {
+      if (e.type === 'touchmove') lastTouch = Date.now();
+      else if (Date.now() - lastTouch < 700) return;
       if (e.touches && e.touches.length === 2 && pinch) { var d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); view.zoom = Math.max(0.35, Math.min(1.6, view.zoom * pinch / Math.max(1, d))); view.moved = true; pinch = d; if (e.cancelable) e.preventDefault(); return; }
       if (!drag) return;
       var p = pt(e), dx = p[0] - drag.x, dy = p[1] - drag.y; drag.x = p[0]; drag.y = p[1]; drag.far = Math.max(drag.far, Math.hypot(p[0] - drag.sx, p[1] - drag.sy));
@@ -432,7 +480,11 @@
       if (drag.mode === 'scroll') return;
       view.moved = true; velYaw = -dx * 0.5; velPitch = dy * 0.3; view.yaw += velYaw; view.pitch = Math.max(-4, Math.min(55, view.pitch + velPitch)); if (e.cancelable) e.preventDefault();
     }
-    function up() { pinch = 0; if (drag && drag.far < 8 && options.onPick) { var r = canvas.getBoundingClientRect(), k = pick(drag.sx - r.left, drag.sy - r.top); if (k) options.onPick(k); } drag = null; }
+    function up(e) {
+      if (e && e.type === 'touchend') lastTouch = Date.now();
+      else if (Date.now() - lastTouch < 700) return;
+      pinch = 0; if (drag && drag.far < 12 && options.onPick) { var r = canvas.getBoundingClientRect(), k = pick(drag.sx - r.left, drag.sy - r.top); if (k) options.onPick(k); } drag = null;
+    }
     function wheel(e) { view.zoom = Math.max(0.35, Math.min(1.6, view.zoom * (e.deltaY > 0 ? 1.06 : 0.94))); view.moved = true; e.preventDefault(); }
     var L = options.interactive ? [[canvas, 'mousedown', down], [root, 'mousemove', move], [root, 'mouseup', up], [canvas, 'touchstart', down], [canvas, 'touchmove', move], [canvas, 'touchend', up]] : [];
     if (options.interactive && options.wheel) L.push([canvas, 'wheel', wheel]);

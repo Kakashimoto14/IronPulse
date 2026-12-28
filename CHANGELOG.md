@@ -1,5 +1,11 @@
 # IronPulse Changelog
 
+## v3.4.0 — 2026-12-29
+- **Reference-Sheet 3D Character Overhaul (Male & Female):** Resculpted `body-male.js` and `body-female.js` from clean base geometry with welded seam-free concavity AO (eliminating the dark head seam and white shorts halo), natural curled human hands, and tailored athletic fabric drape. Added per-pixel razor-sharp charcoal-black athletic shorts with red drawstring and side-hem V-notch trim, plus a matching charcoal-black racerback sports bra for the female model.
+- **Procedural 3D Muscle-Fiber Striations:** Added anatomically oriented 3D muscle fibers in `FS_BODY` (pectoral fan, lat V-taper, multipennate delts, segmented core, longitudinal arms/legs) that subtly texture the athletic sculpture and flex vividly when muscles are active or highlighted.
+- **Instant Single-Tap Muscle Highlight Fix:** Fixed mobile WebView synthetic `mouseup` double-firing after `touchend` in `stage.js` so a quick single tap on Moves highlights any muscle immediately without needing a long press.
+- **Dramatic Good vs. Bad Form 3D Fix & Responsive Tutor Bar:** Rewrote `BAD_FAULT` in `motion.js` to drive real `solve()` pose keys (`P`, `R`, `S`, `N`, `arms`, `legs`) across all 16 compound lifts so toggling `Bad form` visibly shows kipping pull-ups, knee-valgus squats, cat-backed deadlifts, 90° flared-elbow bench presses, and sagging-hip planks/push-ups. Fixed `.tutor-bar` button clipping on narrow screens.
+
 ## v3.3.0 — 2026-12-28
 - **Polished Masculine 3D Anatomy & Shading:** Resculpted `body-male.js` for a true athletic male V-taper (broader obliques/waist, trimmed hip flare, squared lower-outer pectorals with sternal cleft, thicker neck/upper traps, defined masculine jawline/chin/brow, fuller delts/forearms/quads/calves, and razor-clean shorts hems). Fixed `FS_BODY` ambient-occlusion normalization (`vMat.x / 255.0`) so muscle valleys and contours render with studio depth.
 - **Exact Muscle-Tap Picking Fix:** Replaced interpolating WebGL1 FBO color-ID picking with a zero-allocation, depth-windowed front-surface muscle voter in `stage.js`, eliminating false `Rear shoulders` picks and back-of-body bleed-through.

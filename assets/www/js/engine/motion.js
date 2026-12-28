@@ -559,33 +559,41 @@
   }
 
 
-  // Biomechanical form-fault overlays for the top 16 compound lifts (Good vs. Bad Form toggle)
+  // Biomechanical form-fault overlays for the top 16 compound lifts (uses real solve() keys: P, R, S, N, arms, legs)
+  function clonePose(g) {
+    return {
+      P: g.P ? g.P.slice() : [0, 0.92, 0],
+      R: g.R ? g.R.slice() : [0, 0, 0],
+      S: g.S ? g.S.slice() : [0, 0, 0],
+      N: g.N || 0,
+      NY: g.NY || 0,
+      arms: { L: Object.assign({}, g.arms.L), R: Object.assign({}, g.arms.R) },
+      legs: { L: Object.assign({}, g.legs.L), R: Object.assign({}, g.legs.R) }
+    };
+  }
   var BAD_FAULT = {
-    bench_press: function (g, p) { g.spine = (g.spine || 0) - 10 * p; if (g.elL) g.elL = [g.elL[0] + 0.08, g.elL[1] + 0.14, g.elL[2]]; if (g.elR) g.elR = [g.elR[0] - 0.08, g.elR[1] + 0.14, g.elR[2]]; },
-    db_bench: function (g, p) { g.spine = (g.spine || 0) - 10 * p; if (g.elL) g.elL = [g.elL[0] + 0.09, g.elL[1] + 0.14, g.elL[2]]; if (g.elR) g.elR = [g.elR[0] - 0.09, g.elR[1] + 0.14, g.elR[2]]; },
-    incline_press: function (g, p) { g.spine = (g.spine || 0) - 9 * p; if (g.elL) g.elL = [g.elL[0] + 0.08, g.elL[1] + 0.13, g.elL[2]]; if (g.elR) g.elR = [g.elR[0] - 0.08, g.elR[1] + 0.13, g.elR[2]]; },
-    pushup: function (g, p) { if (g.hip) g.hip = [g.hip[0], g.hip[1] - 0.11, g.hip[2]]; g.spine = (g.spine || 0) - 20; g.head = (g.head || 0) + 20; if (g.elL) g.elL = [g.elL[0] + 0.12, g.elL[1] + 0.08, g.elL[2]]; if (g.elR) g.elR = [g.elR[0] - 0.12, g.elR[1] + 0.08, g.elR[2]]; },
-    pushup_decline: function (g, p) { if (g.hip) g.hip = [g.hip[0], g.hip[1] - 0.12, g.hip[2]]; g.spine = (g.spine || 0) - 22; g.head = (g.head || 0) + 22; if (g.elL) g.elL = [g.elL[0] + 0.12, g.elL[1] + 0.08, g.elL[2]]; if (g.elR) g.elR = [g.elR[0] - 0.12, g.elR[1] + 0.08, g.elR[2]]; },
-    ohp: function (g, p) { g.lean = (g.lean || 0) - 18 * p; g.spine = (g.spine || 0) - 14 * p; g.head = (g.head || 0) + 14 * p; if (g.elL) g.elL = [g.elL[0] + 0.12, g.elL[1], g.elL[2] - 0.08]; if (g.elR) g.elR = [g.elR[0] - 0.12, g.elR[1], g.elR[2] - 0.08]; },
-    squat: function (g, p) { g.lean = (g.lean || 0) + 20 * p; g.spine = (g.spine || 0) + 16 * p; g.knL = [-0.28 * p, 0, 1]; g.knR = [0.28 * p, 0, 1]; },
-    goblet_squat: function (g, p) { g.lean = (g.lean || 0) + 18 * p; g.spine = (g.spine || 0) + 18 * p; g.knL = [-0.26 * p, 0, 1]; g.knR = [0.26 * p, 0, 1]; },
-    deadlift: function (g, p) { g.spine = (g.spine || 0) + 28 * (1 - p * 0.55); g.lean = (g.lean || 0) + 10 * (1 - p * 0.5); g.head = (g.head || 0) - 22; },
-    rdl: function (g, p) { g.spine = (g.spine || 0) + 28 * p; g.head = (g.head || 0) - 20 * p; },
-    row: function (g, p) { g.spine = (g.spine || 0) + 24; g.lean = (g.lean || 0) - 18 * p; g.head = (g.head || 0) - 16; },
-    pullup: function (g, p) { g.lean = (g.lean || 0) - 16 * p; g.spine = (g.spine || 0) - 12 * p; g.head = (g.head || 0) + 18 * p; },
-    pulldown: function (g, p) { g.lean = (g.lean || 0) - 22 * p; g.spine = (g.spine || 0) - 14 * p; },
-    barbell_curl: function (g, p) { g.lean = (g.lean || 0) - 22 * p; g.spine = (g.spine || 0) - 12 * p; if (g.elL) g.elL = [g.elL[0], g.elL[1] + 0.08 * p, g.elL[2] + 0.14 * p]; if (g.elR) g.elR = [g.elR[0], g.elR[1] + 0.08 * p, g.elR[2] + 0.14 * p]; },
-    lunge: function (g, p) { g.lean = (g.lean || 0) + 20 * p; g.spine = (g.spine || 0) + 12 * p; g.knL = [-0.26 * p, 0, 1]; },
-    plank: function (g, p) { if (g.hip) g.hip = [g.hip[0], g.hip[1] - 0.14, g.hip[2]]; g.spine = (g.spine || 0) - 20; g.head = (g.head || 0) + 22; }
+    bench_press: function (g, p) { g.S[0] -= 18; g.arms.L.e = [1, 0.35, -0.95]; g.arms.R.e = [-1, 0.35, -0.95]; g.arms.L.shrug = 22; g.arms.R.shrug = 22; },
+    db_bench: function (g, p) { g.S[0] -= 18; g.arms.L.e = [1, 0.35, -0.95]; g.arms.R.e = [-1, 0.35, -0.95]; g.arms.L.shrug = 22; g.arms.R.shrug = 22; },
+    incline_press: function (g, p) { g.S[0] -= 16; g.arms.L.e = [1, 0.45, -0.85]; g.arms.R.e = [-1, 0.45, -0.85]; g.arms.L.shrug = 24; g.arms.R.shrug = 24; },
+    pushup: function (g, p) { g.P[1] -= 0.13; g.R[0] += 11; g.S[0] -= 28; g.N += 30; g.arms.L.e = [1, 0.45, 0.85]; g.arms.R.e = [-1, 0.45, 0.85]; },
+    pushup_decline: function (g, p) { g.P[1] -= 0.14; g.R[0] += 11; g.S[0] -= 28; g.N += 30; g.arms.L.e = [1, 0.45, 0.85]; g.arms.R.e = [-1, 0.45, 0.85]; },
+    ohp: function (g, p) { g.R[0] -= 15 * p; g.S[0] -= 24 * p; g.P[2] += 0.08 * p; g.N += 22 * p; g.arms.L.e = [1, -0.3, -0.6]; g.arms.R.e = [-1, -0.3, -0.6]; },
+    squat: function (g, p) { g.R[0] += 24 * p; g.S[0] += 24 * p; g.N -= 16 * p; g.legs.L.k = [-0.68, 0, 1]; g.legs.R.k = [0.68, 0, 1]; },
+    goblet_squat: function (g, p) { g.R[0] += 22 * p; g.S[0] += 24 * p; g.legs.L.k = [-0.65, 0, 1]; g.legs.R.k = [0.65, 0, 1]; },
+    deadlift: function (g, p) { var f = 1 - p * 0.45; g.S[0] += 36 * f; g.R[0] += 14 * f; g.N -= 28 * f; g.arms.L.reach = 22; g.arms.R.reach = 22; },
+    rdl: function (g, p) { g.S[0] += 36 * p; g.R[0] += 10 * p; g.N -= 24 * p; g.arms.L.reach = 20 * p; g.arms.R.reach = 20 * p; },
+    row: function (g, p) { g.S[0] += 32; g.R[0] -= 22 * p; g.N -= 18; g.arms.L.shrug = 20; g.arms.R.shrug = 20; },
+    pullup: function (g, p) { g.P[1] -= 0.14 * p; g.P[2] += 0.09 * p; g.R[0] -= 14 * p; g.S[0] += 24; g.N -= 22; g.arms.L.shrug = 28; g.arms.R.shrug = 28; g.legs.L.hip = (g.legs.L.hip || 0) + 56 * p; g.legs.R.hip = (g.legs.R.hip || 0) + 56 * p; g.legs.L.knee = (g.legs.L.knee || 0) + 48; g.legs.R.knee = (g.legs.R.knee || 0) + 48; },
+    pulldown: function (g, p) { g.R[0] -= 26 * p; g.S[0] -= 18 * p; g.arms.L.shrug = 24; g.arms.R.shrug = 24; },
+    barbell_curl: function (g, p) { g.R[0] -= 20 * p; g.S[0] -= 20 * p; g.P[2] += 0.07 * p; g.arms.L.shrug = 18 * p; g.arms.R.shrug = 18 * p; },
+    lunge: function (g, p) { g.R[0] += 22 * p; g.S[0] += 20 * p; g.legs.L.k = [-0.68, 0, 1]; },
+    plank: function (g, p) { g.P[1] -= 0.14; g.R[0] += 12; g.S[0] -= 28; g.N += 30; }
   };
   function hasBadForm(name) { return !!BAD_FAULT[name]; }
   function badPose(name, mv, p) {
-    var g = mv.pose(p);
+    var g = clonePose(mv.pose(p));
     var fn = BAD_FAULT[name];
-    if (fn) {
-      g = Object.assign({}, g);
-      fn(g, p);
-    }
+    if (fn) fn(g, p);
     return g;
   }
 
