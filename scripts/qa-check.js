@@ -202,4 +202,37 @@ test('v3.5 nutrition: expanded Filipino foods, meal templates, grocery list & mi
   assert.strictEqual(Food.targets(teen, NOW).aim, 'keep');
 });
 
+test('v3.5 3D biomechanics: zero floor clips, zero extreme joint collapse, full OHP/deadlift ROM across male & female', () => {
+  if (!global.window) global.window = global;
+  js('data/body-male.js'); js('data/body-female.js');
+  const V = Motion.v;
+  ['male', 'female'].forEach(sex => {
+    const Js = global.IronPulseBodies[sex].head.joints;
+    const sc = Motion.SCALE[sex];
+    Object.keys(Motion.MOVES).forEach(name => {
+      const mv = Motion.MOVES[name];
+      [0, 0.25, 0.5, 0.75, 1].forEach(p => {
+        const W = Motion.solve(Js, mv.pose(p), sc, { still: true });
+        ['L', 'R'].forEach(s => {
+          const u = V.norm(V.sub(W['farm1' + s].p, W['uarm1' + s].p));
+          const f = V.norm(V.sub(W['hand' + s].p, W['farm1' + s].p));
+          const eb = Math.acos(Math.max(-1, Math.min(1, V.dot(u, f)))) * 180 / Math.PI;
+          assert(eb <= 148, sex + ' ' + name + ' p=' + p + ' elbow collapse: ' + eb.toFixed(1));
+          const fy = Math.min(W['foot' + s].p[1], W['toe' + s].p[1]);
+          assert(fy >= -0.01, sex + ' ' + name + ' p=' + p + ' floor clip: ' + fy.toFixed(3));
+        });
+      });
+    });
+  });
+  const Jm = global.IronPulseBodies.male.head.joints;
+  const ohpTop = Motion.solve(Jm, Motion.MOVES.ohp.pose(1), 1, { still: true });
+  const uT = V.norm(V.sub(ohpTop.farm1L.p, ohpTop.uarm1L.p)), fT = V.norm(V.sub(ohpTop.handL.p, ohpTop.farm1L.p));
+  const ohpLock = Math.acos(Math.max(-1, Math.min(1, V.dot(uT, fT)))) * 180 / Math.PI;
+  assert(ohpLock < 18, 'OHP top must lock out overhead, got ' + ohpLock.toFixed(1));
+  const dlBot = Motion.solve(Jm, Motion.MOVES.deadlift.pose(0), 1, { still: true });
+  const uD = V.norm(V.sub(dlBot.farm1L.p, dlBot.uarm1L.p)), fD = V.norm(V.sub(dlBot.handL.p, dlBot.farm1L.p));
+  const dlArm = Math.acos(Math.max(-1, Math.min(1, V.dot(uD, fD)))) * 180 / Math.PI;
+  assert(dlArm < 18, 'Deadlift bottom arms must stay straight, got ' + dlArm.toFixed(1));
+});
+
 if (!process.exitCode) console.log('\nAll ' + n + ' checks passed');

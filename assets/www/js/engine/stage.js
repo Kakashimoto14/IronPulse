@@ -22,6 +22,36 @@
     var n = h.nv, q = take(Uint16Array, n * 3), pos = new Float32Array(n * 3);
     for (i = 0; i < n * 3; i++) pos[i] = q[i] * h.sc[i % 3] + h.lo[i % 3];
     var body = { nv: n, joints: h.joints, pos: pos, bones: take(Uint8Array, n * 4), weights: take(Uint8Array, n * 4), muscle: take(Uint8Array, n * 4), mat: take(Uint8Array, n * 2), hands: {} };
+    // Refine torso/ribcage skin weights so raising arms overhead never pulls the lateral pec/armpit wall outward
+    if (Motion && Motion.BONE_INDEX && h.joints && h.joints.uarm1L) {
+      var bi = Motion.BONE_INDEX, chestBi = bi.chest, u2L = bi.uarm2L, u2R = bi.uarm2R, u1L = bi.uarm1L, u1R = bi.uarm1R;
+      var shX = Math.abs(h.joints.uarm1L[0]), shY = h.joints.uarm1L[1];
+      var bArr = new Uint8Array(body.bones), wArr = new Uint8Array(body.weights);
+      for (i = 0; i < n; i++) {
+        var ax = Math.abs(pos[i * 3]), py = pos[i * 3 + 1];
+        var mx = Math.max(0, Math.min(1, (shX * 0.98 - ax) / (shX * 0.28)));
+        var my = Math.max(0, Math.min(1, (shY - 0.015 - py) / 0.075));
+        var mask = mx * mx * (3 - 2 * mx) * my * my * (3 - 2 * my);
+        if (mask < 0.01) continue;
+        var o4 = i * 4, moved = 0, cSlot = -1, k;
+        for (k = 0; k < 4; k++) if (bArr[o4 + k] === chestBi) cSlot = k;
+        for (k = 0; k < 4; k++) {
+          var bn = bArr[o4 + k], wt = wArr[o4 + k];
+          if (!wt) continue;
+          var cut = (bn === u2L || bn === u2R) ? Math.round(wt * mask * 0.92) : ((bn === u1L || bn === u1R) ? Math.round(wt * mask * 0.68) : 0);
+          if (cut > 0) { wArr[o4 + k] = wt - cut; moved += cut; }
+        }
+        if (moved > 0) {
+          if (cSlot >= 0) wArr[o4 + cSlot] = Math.min(255, wArr[o4 + cSlot] + moved);
+          else {
+            var minK = 0;
+            for (k = 1; k < 4; k++) if (wArr[o4 + k] < wArr[o4 + minK]) minK = k;
+            if (wArr[o4 + minK] < 16) { bArr[o4 + minK] = chestBi; wArr[o4 + minK] = moved; }
+          }
+        }
+      }
+      body.bones = bArr; body.weights = wArr;
+    }
     body.hi = take(Uint16Array, h.nh); body.grip = take(Int16Array, h.nh * 3); body.relax = take(Int16Array, h.nh * 3); body.dm = h.dm / 32767;
     body.idx = take(Uint16Array, h.nt * 3); body.count = h.nt * 3;
     bodies[sex] = body;
@@ -564,9 +594,9 @@
       return h;
     }
     // 3-tier educational involvement categories: Stabilizer (steel-blue), Secondary (warm amber), Primary (ecorche crimson)
-    (ex.stabilizers || []).forEach(function (m) { h[m] = [78, 138, 204, 0.36]; });
-    (ex.secondary || []).forEach(function (m) { h[m] = [226, 128, 42, 0.62]; });
-    (ex.primary || []).forEach(function (m) { h[m] = [218, 34, 22, 0.98]; });
+    (ex.stabilizers || []).forEach(function (m) { h[m] = [78, 138, 204, 0.34]; });
+    (ex.secondary || []).forEach(function (m) { h[m] = [214, 86, 36, 0.56]; });
+    (ex.primary || []).forEach(function (m) { h[m] = [215, 28, 20, 0.98]; });
     return h;
   }
 
