@@ -1,9 +1,9 @@
 {
-  "version": "3.5.0",
-  "versionCode": 30500,
-  "tag": "v3.5.0",
+  "version": "3.5.1",
+  "versionCode": 30501,
+  "tag": "v3.5.1",
   "repo": "Kakashimoto14/IronPulse",
-  "releaseDate": "2026-12-29",
-  "releaseNotes": "v3.5.0 Pro Bodybuilding, Ecorché 3D Anatomy & Reliability Edition: IndexedDB automatic recovery & checksum backups, hardened WebView/Android notifications with reboot timer restoration, evidence-informed coaching engine (10 goals, 8 splits, 5 experience levels, 36+ anatomical muscle targets, fractional volume bands, multi-set overload, Arm-Wrestling mode, Readiness check-ins, Smart Coach Q&A), Ecorché striated 3D muscle-fiber shader with 3-tier Primary/Secondary/Stabilizer highlighting & perspective studio floor, expanded Filipino food database with meal templates & grocery list.",
-  "notes": "IndexedDB auto-recovery & checksum backups, Android notification/reboot timer hardening, 36+ muscle targets & fractional volume bands, Arm-Wrestling specialization, Readiness check-ins, Ecorché striated 3D muscle shader (Primary/Secondary/Stabilizer) + studio floor grid, Filipino meal planner & grocery list, and data-grounded Smart Coach Q&A."
+  "releaseDate": "2026-12-30",
+  "releaseNotes": "v3.5.1 3D Tutor Biomechanics & Form Polish: fixed overhead press chest/shoulder wing deformation, full-ROM lockouts and dead hangs across all 74 movements, straight-arm deadlifts/RDLs, zero floor clipping, and refined anatomical muscle tinting.",
+  "notes": "Fixed 3D overhead chest/armpit deformation, full-ROM lockouts across all 74 movements, straight-arm hinges, and zero floor clipping."
 }
