@@ -181,7 +181,7 @@
       var tw = qTwist(qMul(qInv(qf), qh), norm(f0));
       var ua = norm(u0), rel = qMul(qInv(qc), qu), ut = qTwist(rel, ua), sw = qMul(rel, qInv(ut));
       W['uarm1' + s] = { p: sh, q: qMul(qc, qMul(sw, qPart(ut, 0.45))) };
-      W['delt' + s] = { p: sh, q: qMul(qc, qPart(qMul(sw, qPart(ut, 0.2)), 0.55)) };
+      W['delt' + s] = { p: sh, q: qMul(qc, qPart(qMul(sw, qPart(ut, 0.18)), 0.42)) };
       W['uarm2' + s] = { p: sh, q: qu };
       W['farm1' + s] = { p: mid, q: qMul(qf, qPart(tw, 0.25)) };
       W['farm2' + s] = { p: mid, q: qMul(qf, qPart(tw, 0.7)) };
@@ -351,13 +351,13 @@
 
   // Overhead and shoulder work
   def('ohp', { lift: true, cam: [30, 6, 3.4, 1.18, 0], gear: function (g) { g.barbell(); },
-    pose: function (p) { return { P: [0, 0.922, 0], R: [-1, 0, 0], S: [mix(-3, 1, p), 0, 0], N: mix(-4, 1, p), arms: both({ g: [0.3, mix(1.46, 2.085, p), mix(0.24, 0.01, p)], a: OVER, e: [0.38, -1, mix(0.95, 0.4, p)] }), legs: stand(0.17) }; } });
+    pose: function (p) { return { P: [0, 0.922, 0], R: [-1, 0, 0], S: [mix(-3, 1, p), 0, 0], N: mix(-4, 1, p), arms: both({ g: [0.3, mix(1.46, 2.085, p), mix(0.24, 0.01, p)], a: OVER, e: [0.38, -1, mix(0.95, 0.4, p)], shrug: 6 * p }), legs: stand(0.17) }; } });
   def('lateral_raise', { lift: true, cam: [24, 26, 3.0, 1.0, 0], gear: twoDumbbells,
     pose: function (p) { var a = mix(10, 86, p) * DEG; return { P: [0, 0.918, 0], R: [4, 0, 0], S: [1, 0, 0], arms: both({ u: [Math.sin(a), -Math.cos(a), 0.26], flex: 15, h: [-1, 0, 0], a: [0, 0.1, 1], shrug: -4 * p }), legs: stand(0.13) }; } });
   def('rear_fly', { lift: true, cam: [36, 32, 3.0, 0.86, 0.15], gear: twoDumbbells,
     pose: function (p) { var a = mix(8, 84, p) * DEG; return { P: [0, 0.87, -0.14], R: [60, 0, 0], S: [5, 0, 0], N: -24, arms: both({ u: [Math.sin(a), -Math.cos(a), 0.06], flex: 16, h: [-1, 0, 0], a: [-0.25, 0, 1], reach: -8 * p }), legs: stand(0.14, 0.02) }; } });
   def('shrug', { lift: true, cam: [152, 12, 3.0, 1.0, 0], gear: twoDumbbells,
-    pose: function (p) { return { P: [0, 0.925, 0], R: [2, 0, 0], arms: both({ u: [0.14, -1, 0.02], flex: 6, h: [-1, 0, 0], a: NEUTRAL, shrug: 26 * p }), legs: stand(0.13) }; } });
+    pose: function (p) { return { P: [0, 0.916, 0], R: [3, 0, 0], arms: both({ u: [0.18, -1, 0.03], flex: 6, h: [-1, 0, 0], a: NEUTRAL, shrug: 26 * p }), legs: stand(0.15) }; } });
   def('face_pull', { lift: true, cam: [56, 8, 3.1, 1.08, 0.3], gear: function (g, W) { tower(g, 0, 1.12, 1.62); var m = mul(add(W.gripL, W.gripR), 0.5), k = [m[0], m[1] + 0.01, m[2] + 0.16]; g.cable([0, 1.62, 1.06], k); g.rod(k, W.gripL, 0.013, 'rubber'); g.rod(k, W.gripR, 0.013, 'rubber'); g.hold('L', 0.05, 0.015, 'rubber'); g.hold('R', 0.05, 0.015, 'rubber'); },
     pose: function (p) { return { P: [0, 0.9, -0.06], R: [-4, 0, 0], S: [-2, 0, 0], arms: both({ g: [mix(0.08, 0.3, p), mix(1.46, 1.62, p), mix(0.6, 0.14, p)], a: [-0.25, mix(0.6, 1, p), 0], e: [1, 0.25, -0.5], reach: -10 * p }), legs: { L: { f: [0.13, 0.14] }, R: { f: [-0.13, -0.16] } } }; } });
 
@@ -376,7 +376,7 @@
     pose: function (p) { var a = mix(22, -62, p) * DEG; return { P: [0, 0.9, -0.12], R: [mix(24, 14, p), 0, 0], S: [mix(3, 1, p), 0, 0], N: -10, arms: both({ u: [0.06, Math.sin(a), Math.cos(a)], flex: 14, h: [-1, 0, 0], a: OVER }), legs: stand(0.13, -0.02) }; } });
   function hinged(o) { return function (p) { var a = o.arm(p); return { P: [0, o.y(p), o.z(p)], R: [o.r(p), 0, 0], S: [o.s ? o.s(p) : 0, 0, 0], N: o.n ? o.n(p) : -18, arms: both(a), legs: both({ f: [o.w || 0.15, 0], yaw: o.yaw == null ? 10 : o.yaw }) }; }; }
   def('row', { lift: true, cam: [58, 24, 3.1, 0.82, 0.12], gear: function (g) { g.barbell(); },
-    pose: hinged({ y: function () { return 0.84; }, z: function () { return -0.2; }, r: function () { return 52; }, s: function (p) { return mix(4, 0, p); }, arm: function (p) { return { g: [0.31, mix(0.41, 0.84, p), mix(0.24, 0.06, p)], a: OVER, e: [0.55, 0.7, -0.8], reach: mix(6, -12, p) }; } }) });
+    pose: hinged({ y: function () { return 0.84; }, z: function () { return -0.22; }, r: function () { return 58; }, s: function (p) { return mix(3, 0, p); }, arm: function (p) { return { g: [0.31, mix(0.38, 0.81, p), mix(0.25, 0.06, p)], a: OVER, e: [0.55, 0.7, -0.8], reach: mix(6, -12, p) }; } }) });
   def('db_row', { lift: true, cam: [-52, 10, 2.95, 0.76, 0.1], hands: { L: 'flat' }, gear: function (g) { g.pad(0.14, B - 0.04, 0.02, 0.29, 0.08, 1.15); [-0.36, 0.4].forEach(function (z) { g.box(0.14, 0.18, z, 0.06, 0.36, 0.06, 'frame'); g.box(0.14, 0.025, z, 0.46, 0.05, 0.06, 'frame'); }); g.dumbbell('R'); },
     pose: function (p) { return { P: [0.0, 0.88, -0.3], R: [74, 0, 0], S: [2, mix(0, 4, p), 0], N: -18,
       arms: { L: { w: [0.17, B + 0.055, 0.3], pt: [0, 0, 1], pn: [0, -1, 0], e: [0.6, 0.2, -0.8] }, R: { g: [-0.27, mix(0.32, 0.79, p), mix(0.24, -0.04, p)], a: NEUTRAL, e: [-0.25, 0.8, -0.8], reach: mix(8, -14, p) } },

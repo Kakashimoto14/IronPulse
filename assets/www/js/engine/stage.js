@@ -8,6 +8,7 @@
 
   var Motion = root.IronPulseMotion, V = Motion.v;
   var MUSCLE_KEYS = ['upper_chest', 'mid_chest', 'front_delts', 'side_delts', 'rear_delts', 'traps', 'lats', 'rhomboids', 'lower_back', 'biceps', 'triceps', 'brachioradialis', 'wrist_flexors', 'pronators', 'abs', 'obliques', 'glutes', 'quads', 'hamstrings', 'calves'];
+  var MUSCLE_ATLAS_NAMES = { upper_chest: 'Upper Pectoralis Major', mid_chest: 'Pectoralis Major', front_delts: 'Anterior Deltoid', side_delts: 'Lateral Deltoid', rear_delts: 'Posterior Deltoid', traps: 'Trapezius', lats: 'Latissimus Dorsi', rhomboids: 'Rhomboids', lower_back: 'Erector Spinae', biceps: 'Biceps Brachii', triceps: 'Triceps Brachii', brachioradialis: 'Brachioradialis', wrist_flexors: 'Wrist Flexors', pronators: 'Pronator Teres', abs: 'Rectus Abdominis', obliques: 'External Obliques', glutes: 'Gluteus Maximus', quads: 'Quadriceps', hamstrings: 'Hamstrings', calves: 'Gastrocnemius' };
   var NB = Motion.BONES.length;
 
   /* ---------- body data ---------- */
@@ -53,6 +54,27 @@
       body.bones = bArr; body.weights = wArr;
     }
     body.hi = take(Uint16Array, h.nh); body.grip = take(Int16Array, h.nh * 3); body.relax = take(Int16Array, h.nh * 3); body.dm = h.dm / 32767;
+    // Precompute 3D bind centroids (left & right hemispheres) for live anatomical callout leader lines
+    var centers = {};
+    var mSum = [], mCnt = [], mBone = [];
+    for (i = 0; i <= MUSCLE_KEYS.length; i++) { mSum.push([0, 0, 0, 0, 0, 0]); mCnt.push([0, 0]); mBone.push([0, 0]); }
+    for (i = 0; i < n; i++) {
+      var mo = i * 4, mid = body.muscle[mo], mw = body.muscle[mo + 1];
+      if (mid > 0 && mid <= MUSCLE_KEYS.length && mw > 140) {
+        var side = pos[i * 3] >= 0 ? 0 : 1, base3 = side * 3;
+        mSum[mid][base3] += pos[i * 3]; mSum[mid][base3 + 1] += pos[i * 3 + 1]; mSum[mid][base3 + 2] += pos[i * 3 + 2];
+        mCnt[mid][side]++;
+        if (mCnt[mid][side] === 1 || (mCnt[mid][side] % 17 === 0)) mBone[mid][side] = body.bones[mo];
+      }
+    }
+    MUSCLE_KEYS.forEach(function (mk, idx) {
+      var m1 = idx + 1, cL = mCnt[m1][0], cR = mCnt[m1][1];
+      centers[mk] = {
+        L: cL ? { p: [mSum[m1][0] / cL, mSum[m1][1] / cL, mSum[m1][2] / cL], b: mBone[m1][0] } : null,
+        R: cR ? { p: [mSum[m1][3] / cR, mSum[m1][4] / cR, mSum[m1][5] / cR], b: mBone[m1][1] } : null
+      };
+    });
+    body.centers = centers;
     body.idx = take(Uint16Array, h.nt * 3); body.count = h.nt * 3;
     bodies[sex] = body;
     return body;
@@ -87,24 +109,41 @@
     'attribute vec3 aPos; attribute vec3 aNor; attribute vec4 aBone; attribute vec4 aWeight;',
     'uniform vec4 uDQ[' + NB * 2 + '];',
     'vec3 turn(vec4 q, vec3 v) { return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }',
-    // Blend rigid motions, not matrices, so joints keep their volume
+    'vec3 dqPos(vec4 r, vec4 d, vec3 v) { return turn(r, v) + 2.0 * (r.w * d.xyz - d.w * r.xyz + cross(r.xyz, d.xyz)); }',
+    // Hybrid DQS + LBS skinning: keeps DQS volume on elbows/knees while eliminating high-angle overhead armpit bulging
     'void skin(out vec3 P, out vec3 N) {',
     '  ivec4 b = ivec4(aBone + 0.5) * 2;',
     '  vec4 r0 = uDQ[b.x], r1 = uDQ[b.y], r2 = uDQ[b.z], r3 = uDQ[b.w];',
-    '  vec4 w = aWeight; w /= max(dot(w, vec4(1.0)), 1e-4);',
+    '  vec4 d0 = uDQ[b.x + 1], d1 = uDQ[b.y + 1], d2 = uDQ[b.z + 1], d3 = uDQ[b.w + 1];',
+    '  vec4 wa = aWeight; wa /= max(dot(wa, vec4(1.0)), 1e-4);',
+    '  vec4 w = wa;',
     '  if (dot(r0, r1) < 0.0) w.y = -w.y; if (dot(r0, r2) < 0.0) w.z = -w.z; if (dot(r0, r3) < 0.0) w.w = -w.w;',
     '  vec4 r = r0 * w.x + r1 * w.y + r2 * w.z + r3 * w.w;',
-    '  vec4 d = uDQ[b.x + 1] * w.x + uDQ[b.y + 1] * w.y + uDQ[b.z + 1] * w.z + uDQ[b.w + 1] * w.w;',
-    '  float l = length(r); r /= l; d /= l;',
-    '  P = turn(r, aPos) + 2.0 * (r.w * d.xyz - d.w * r.xyz + cross(r.xyz, d.xyz));',
-    '  N = turn(r, aNor);',
+    '  vec4 d = d0 * w.x + d1 * w.y + d2 * w.z + d3 * w.w;',
+    '  float l = length(r); vec4 rn = r / l; vec4 dn = d / l;',
+    '  vec3 pDQS = dqPos(rn, dn, aPos);',
+    '  float bulge = 1.0 - smoothstep(0.70, 0.955, l);',
+    '  if (bulge > 0.005) {',
+    '    vec3 pLBS = dqPos(r0, d0, aPos) * wa.x + dqPos(r1, d1, aPos) * wa.y + dqPos(r2, d2, aPos) * wa.z + dqPos(r3, d3, aPos) * wa.w;',
+    '    P = mix(pDQS, pLBS, bulge * 0.94);',
+    '  } else { P = pDQS; }',
+    '  N = turn(rn, aNor);',
     '}'
   ].join('\n');
   var VS_BODY = ['precision highp float;', SKIN,
-    'attribute vec2 aMat; attribute vec4 aHeat; uniform mat4 uVP; uniform mat4 uLP; uniform float uEffort;',
+    'attribute vec2 aMat; attribute vec4 aHeat; uniform mat4 uVP; uniform mat4 uLP; uniform float uEffort; uniform vec2 uArmLift; uniform float uShrug; uniform float uScale;',
     'varying vec3 vP; varying vec3 vN; varying vec4 vHeat; varying vec2 vMat; varying vec4 vL; varying vec3 vBindP;',
     'void main() { vec3 P, N; skin(P, N); vec3 nU = normalize(N); float cloth = step(1.5, aMat.y);',
-    '  P += nU * (aHeat.a * uEffort * 0.0024 * (1.0 - cloth * 0.7));',
+    '  // Pose-space armpit/lat tuck when raising arms overhead (eliminates shoulder-socket overhang)',
+    '  float sc = max(uScale, 0.5); vec3 bp = aPos / sc; float ax = abs(bp.x); float lift = bp.x >= 0.0 ? uArmLift.x : uArmLift.y;',
+    '  float pitX = smoothstep(0.145, 0.215, ax) * (1.0 - smoothstep(0.245, 0.315, ax));',
+    '  float pitY = smoothstep(1.19, 1.275, bp.y) * (1.0 - smoothstep(1.335, 1.405, bp.y));',
+    '  float pitMask = pitX * pitY * lift;',
+    '  P.x -= sign(bp.x) * 0.038 * sc * pitMask; P.y += 0.016 * sc * pitMask;',
+    '  // Dynamic upper-trapezius elevation during shrugs',
+    '  float trapMask = smoothstep(1.39, 1.45, bp.y) * (1.0 - smoothstep(1.50, 1.54, bp.y)) * smoothstep(0.035, 0.085, ax) * (1.0 - smoothstep(0.15, 0.20, ax));',
+    '  P.y += 0.022 * sc * trapMask * uShrug;',
+    '  P += nU * (aHeat.a * uEffort * 0.0022 * (1.0 - cloth * 0.7));',
     '  vP = P; vN = N; vHeat = aHeat; vMat = aMat; vBindP = aPos; vL = uLP * vec4(P + nU * 0.006, 1.0); gl_Position = uVP * vec4(P, 1.0); }'].join('\n');
   var VS_PROP = ['precision highp float;',
     'attribute vec3 aPos; attribute vec3 aNor; uniform mat4 uM; uniform mat4 uVP; uniform mat4 uLP;',
@@ -187,29 +226,37 @@
     '  float bra = clamp(braBand * clamp(braBackCut, 0.0, 1.0) + braStraps, 0.0, 1.0);',
     '  float cloth = clamp(max(shorts, bra), 0.0, 1.0);',
     '  float aoRaw = clamp(vMat.x / 255.0, 0.0, 1.0);',
-    '  float ao = clamp(pow(aoRaw, 1.65) * 1.18, 0.16, 1.0);',
-    '  float valley = smoothstep(0.20, 0.86, aoRaw);',
-    '  float fib = fiberPattern(bp);',
-    '  float headMask = smoothstep(1.46, 1.54, y) * (1.0 - smoothstep(0.11, 0.14, ax));',
-    '  // Crisp alabaster/silver-clay anatomical skin with subtle sculpted striation lines',
-    '  float skinFib = mix(1.0, 0.88 + 0.17 * fib, (1.0 - headMask) * (1.0 - cloth));',
-    '  vec3 skinTone = uSkin * vec3(1.04, 1.05, 1.08) * mix(0.66, 1.10, valley) * skinFib;',
+    '  float ndv = max(dot(N, X), 0.0);',
+    '  // Medical-atlas anatomical separation grooves + charcoal silhouette ink outline (WeightTraining.guide style)',
+    '  float grooveInk = 1.0 - smoothstep(0.16, 0.62, aoRaw);',
+    '  float silInk = 1.0 - smoothstep(0.12, 0.30, ndv);',
+    '  float valley = smoothstep(0.16, 0.82, aoRaw);',
+    '  vec3 np = bp / mix(1.0, 0.888, uSex); float fib = fiberPattern(np);',
+    '  float headMask = smoothstep(1.46, 1.54, np.y) * (1.0 - smoothstep(0.11, 0.14, abs(np.x)));',
+    '  // High-contrast bright anatomical parchment/silver-white tendon & grey muscle-fiber illustration base',
+    '  float skinFib = mix(1.0, 0.78 + 0.28 * fib, (1.0 - headMask) * (1.0 - cloth));',
+    '  vec3 skinTone = vec3(0.84, 0.86, 0.89) * mix(0.46, 1.05, valley) * skinFib;',
     '  float rib = 1.0 - 0.10 * wb * sin(y * 620.0);',
-    '  vec3 clothCol = mix(uCloth * rib, vec3(0.80, 0.04, 0.03), redTrim);',
-    '  vec3 clothTone = clothCol * mix(0.58, 1.06, valley);',
+    '  vec3 clothCol = mix(vec3(0.08, 0.085, 0.095) * rib, vec3(0.82, 0.06, 0.04), redTrim);',
+    '  vec3 clothTone = clothCol * mix(0.55, 1.08, valley);',
     '  vec3 base = mix(skinTone, clothTone, cloth);',
-    '  float h = vHeat.a * mix(1.0, 0.48, cloth);',
-    '  // Ecorche active muscle: vivid striated crimson belly + pale silver-white tendon/fascia insertion rim',
-    '  float tendonRim = smoothstep(0.06, 0.28, h) * (1.0 - smoothstep(0.36, 0.68, h));',
-    '  float activeFib = mix(0.50, 1.32, fib);',
-    '  vec3 bellyCol = vHeat.rgb * mix(0.52, 1.14, valley) * activeFib;',
-    '  vec3 tendonCol = vec3(0.86, 0.87, 0.90) * mix(0.75, 1.08, fib);',
-    '  vec3 heatCol = mix(bellyCol, tendonCol, tendonRim * 0.42);',
-    '  base = mix(base, heatCol, smoothstep(0.04, 0.85, h));',
-    '  vec3 c = shade(base, ao, mix(30.0, 18.0, cloth), mix(0.11, 0.075, cloth), N, X);',
-    '  float edge = pow(1.0 - max(dot(N, X), 0.0), 2.1);',
-    '  c += vHeat.rgb * h * ao * activeFib * (0.05 + 0.10 * uPulse + 0.07 * edge * uPulse);',
-    '  c += cloth * uCloth * edge * 0.16 * ao;',
+    '  float h = vHeat.a * mix(1.0, 0.45, cloth);',
+    '  // Illustrated ecorche active muscle: crisp striated crimson belly fading into pale white tendon fascia',
+    '  float tendonRim = smoothstep(0.05, 0.26, h) * (1.0 - smoothstep(0.38, 0.70, h));',
+    '  float activeFib = mix(0.56, 1.30, fib);',
+    '  vec3 bellyCol = vHeat.rgb * mix(0.48, 1.12, valley) * activeFib;',
+    '  vec3 tendonCol = vec3(0.92, 0.93, 0.95) * mix(0.82, 1.06, fib);',
+    '  vec3 heatCol = mix(bellyCol, tendonCol, tendonRim * 0.48);',
+    '  base = mix(base, heatCol, smoothstep(0.04, 0.84, h));',
+    '  // Matte medical-atlas lighting (flat-key illustrated wrap, zero plastic clay gloss)',
+    '  float sh = shadow(); float nl = dot(N, uLight);',
+    '  float cel = mix(0.54, 1.04, smoothstep(-0.25, 0.65, nl)) * mix(0.76, 1.0, sh);',
+    '  float fillL = max(dot(N, uFill), 0.0) * 0.16;',
+    '  vec3 c = base * (cel + fillL + 0.14 * (0.5 + 0.5 * N.y));',
+    '  // Apply crisp dark graphite ink along muscle-separation cavities and outer contours',
+    '  vec3 inkCol = vec3(0.09, 0.10, 0.12);',
+    '  c = mix(c, inkCol, clamp(grooveInk * 0.52 * (1.0 - cloth * 0.6) + silInk * 0.72, 0.0, 0.82));',
+    '  c += vHeat.rgb * h * activeFib * (0.04 + 0.08 * uPulse);',
     '  gl_FragColor = vec4(tone(c), 1.0);',
     '}'].join('\n');
   var FS_PROP = [LIGHTING,
@@ -448,7 +495,10 @@
       if (eye[1] > 0.01) drawShape(P.prop, { shape: 'floor', m: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]) });
       gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(P.prop.u.uFloor, 0);
       gear.list.forEach(function (it) { var a = MATERIAL[it.mat] || MATERIAL.frame; gl.uniform3fv(P.prop.u.uColor, a[0]); gl.uniform2f(P.prop.u.uSurf, a[1], a[2]); drawShape(P.prop, it); });
-      common(P.body); gl.uniform3fv(P.body.u.uSkin, [0.58, 0.59, 0.61]); gl.uniform3fv(P.body.u.uCloth, [0.032, 0.034, 0.038]); gl.uniform1f(P.body.u.uSex, sex === 'female' ? 1.0 : 0.0); gl.uniform1f(P.body.u.uPulse, ph.effort != null ? ph.effort : ph.p); gl.uniform1f(P.body.u.uEffort, ph.effort != null ? ph.effort : ph.p);
+      var uDirL = V.norm(V.sub(W.farm1L.p, W.uarm1L.p)), uDirR = V.norm(V.sub(W.farm1R.p, W.uarm1R.p));
+      var liftL = Math.max(0, Math.min(1, (uDirL[1] + 0.15) / 0.95)), liftR = Math.max(0, Math.min(1, (uDirR[1] + 0.15) / 0.95));
+      var shrg = (goal && goal.arms && goal.arms.L && goal.arms.L.shrug) ? Math.max(0, Math.min(1, goal.arms.L.shrug / 24)) : 0;
+      common(P.body); gl.uniform3fv(P.body.u.uSkin, [0.84, 0.86, 0.89]); gl.uniform3fv(P.body.u.uCloth, [0.08, 0.085, 0.095]); gl.uniform1f(P.body.u.uSex, sex === 'female' ? 1.0 : 0.0); gl.uniform1f(P.body.u.uPulse, ph.effort != null ? ph.effort : ph.p); gl.uniform1f(P.body.u.uEffort, ph.effort != null ? ph.effort : ph.p); gl.uniform2f(P.body.u.uArmLift, liftL, liftR); gl.uniform1f(P.body.u.uShrug, shrg); gl.uniform1f(P.body.u.uScale, k);
       drawBody(P.body, m, hb, false);
       last = { vp: vp, W: W, sex: sex, eye: eye, hb: hb, m: m };
       return { p: ph.p, phase: ph.phase, breath: ph.breath || '', effort: ph.effort || 0, step: ph.step || 0, u: u };
@@ -560,6 +610,34 @@
         var st = options.get(), sex = st.sex === 'female' ? 'female' : 'male', p = pitch == null ? 6 : pitch;
         view.moved = false; view.zoom = 1; view.yaw = ((view.yaw - yaw + 540) % 360) - 180 + yaw; // turn the short way round
         target = Object.assign({ yaw: yaw, pitch: p }, fit(Motion.MOVES[st.move] || Motion.MOVES.idle, loadBody(sex).joints, Motion.SCALE[sex], yaw, p));
+      },
+      projectLabels: function (ex) {
+        if (!last || !last.m || !ex) return [];
+        var cMap = last.m.body.centers, vp = last.vp, cw = canvas.clientWidth || 1, ch = canvas.clientHeight || 1, q = dq, out = [];
+        var items = [];
+        (ex.primary || []).forEach(function (k) { items.push({ k: k, tier: 'pri' }); });
+        (ex.secondary || []).slice(0, 2).forEach(function (k) { items.push({ k: k, tier: 'sec' }); });
+        items.forEach(function (it) {
+          var ce = cMap && cMap[it.k]; if (!ce) return;
+          var best = null, bestZ = 1e9;
+          ['L', 'R'].forEach(function (sd) {
+            var c = ce[sd]; if (!c) return;
+            var bi = c.b * 8, rx = q[bi], ry = q[bi + 1], rz = q[bi + 2], rw = q[bi + 3], dx = q[bi + 4], dy = q[bi + 5], dz = q[bi + 6], dw = q[bi + 7];
+            var vx = c.p[0], vy = c.p[1], vz = c.p[2];
+            var cx1 = ry * vz - rz * vy + rw * vx, cy1 = rz * vx - rx * vz + rw * vy, cz1 = rx * vy - ry * vx + rw * vz;
+            var px = vx + 2 * (ry * cz1 - rz * cy1) + 2 * (rw * dx - dw * rx + ry * dz - rz * dy);
+            var py = vy + 2 * (rz * cx1 - rx * cz1) + 2 * (rw * dy - dw * ry + rz * dx - rx * dz);
+            var pz = vz + 2 * (rx * cy1 - ry * cx1) + 2 * (rw * dz - dw * rz + rx * dy - ry * dx);
+            var cw4 = vp[3] * px + vp[7] * py + vp[11] * pz + vp[15];
+            if (cw4 <= 0.1) return;
+            var sx = ((vp[0] * px + vp[4] * py + vp[8] * pz + vp[12]) / cw4 * 0.5 + 0.5) * cw;
+            var sy = (0.5 - (vp[1] * px + vp[5] * py + vp[9] * pz + vp[13]) / cw4 * 0.5) * ch;
+            var dist = Math.hypot(px - last.eye[0], py - last.eye[1], pz - last.eye[2]);
+            if (dist < bestZ) { bestZ = dist; best = { key: it.k, name: MUSCLE_ATLAS_NAMES[it.k] || it.k, tier: it.tier, x: sx, y: sy }; }
+          });
+          if (best && best.x > 8 && best.x < cw - 8 && best.y > 24 && best.y < ch - 76) out.push(best);
+        });
+        return out;
       },
       reframe: function () { curMove = curMove ? '\u0000' : ''; },
       isLost: function () { return lost; },

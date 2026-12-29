@@ -1,9 +1,9 @@
 {
-  "version": "3.5.1",
-  "versionCode": 30501,
-  "tag": "v3.5.1",
+  "version": "3.5.2",
+  "versionCode": 30502,
+  "tag": "v3.5.2",
   "repo": "Kakashimoto14/IronPulse",
   "releaseDate": "2026-12-30",
-  "releaseNotes": "v3.5.1 3D Tutor Biomechanics & Form Polish: fixed overhead press chest/shoulder wing deformation, full-ROM lockouts and dead hangs across all 74 movements, straight-arm deadlifts/RDLs, zero floor clipping, and refined anatomical muscle tinting.",
-  "notes": "Fixed 3D overhead chest/armpit deformation, full-ROM lockouts across all 74 movements, straight-arm hinges, and zero floor clipping."
+  "releaseNotes": "v3.5.2 Medical-Atlas 3D Tutor Overhaul: Hybrid DQS+LBS skinning & pose-space armpit corrective eliminates overhead shoulder ballooning, WeightTraining.guide-style inked anatomical ecorche shader on clean studio backdrop, live 3D-projected anatomical muscle callout leader lines, and research-backed form polish.",
+  "notes": "Eliminated overhead armpit bulge (Hybrid DQS+LBS + pose-space corrective), WeightTraining.guide medical-atlas inked ecorche shader, live 3D anatomical callout labels, and research-backed form polish."
 }
