@@ -128,4 +128,78 @@ test('version numbers agree', () => {
   assert(read('android/AndroidManifest.xml').includes('versionName="' + v.version + '"'));
 });
 
+
+test('v3.5 backup integrity: checksum round-trip, tamper warning, and legacy compatibility', () => {
+  const sample = DB.normalizeState({ onboarded: true, profile: { goal: 'muscle', weightKg: 72 }, sessions: [{ id: 's1', completedAt: NOW, title: 'Upper', completedSets: 3, exercises: [] }], myFoods: [{ id: 'm1', name: 'Test', per: { kcal: 100, p: 10, c: 10, f: 2, fi: 0 }, portions: [{ label: '1', g: 100 }] }] });
+  const raw = DB.Native.exportBackup(sample, 'test.json');
+  const ok = DB.parseBackup(raw);
+  assert.strictEqual(ok.ok, true);
+  assert.strictEqual(ok.warning, '');
+  assert.strictEqual(ok.summary.sessions, 1);
+  assert.strictEqual(ok.summary.customFoods, 1);
+  const tampered = raw.replace('"weightKg":72', '"weightKg":99');
+  const warn = DB.parseBackup(tampered);
+  assert.strictEqual(warn.ok, true);
+  assert(/checksum/i.test(warn.warning));
+  const legacy = DB.parseBackup(JSON.stringify({ profile: { weightKg: 65 }, sessions: [] }));
+  assert.strictEqual(legacy.ok, true);
+  assert.strictEqual(DB.parseBackup('not json').ok, false);
+});
+
+test('v3.5 android security & notifications: hardened WebView, BootReceiver, URL allowlists, CSP', () => {
+  const ma = read('android/src/com/kakashimoto/ironpulse/MainActivity.java');
+  const br = read('android/src/com/kakashimoto/ironpulse/IronPulseBridge.java');
+  const mf = read('android/AndroidManifest.xml');
+  const idx = read('assets/www/index.html');
+  assert(ma.includes('setAllowUniversalAccessFromFileURLs(false)'), 'universal file access must be false');
+  assert(ma.includes('ASK_NOTIFICATIONS'), 'runtime POST_NOTIFICATIONS missing');
+  assert(br.includes('isTrustedGitHubUrl') && br.includes('isValidRepoSlug') && br.includes('isSafeHttpUrl'), 'bridge URL allowlists missing');
+  assert(mf.includes('RECEIVE_BOOT_COMPLETED') && mf.includes('BootReceiver'), 'BootReceiver missing from manifest');
+  assert(fs.existsSync(path.join(ROOT, 'android/src/com/kakashimoto/ironpulse/BootReceiver.java')), 'BootReceiver.java missing');
+  assert(idx.includes('Content-Security-Policy'), 'CSP missing from index.html');
+  assert(!read('android/src/com/kakashimoto/ironpulse/RestTimerReceiver.java').includes('ic_launcher'), 'RestTimerReceiver should use monochrome ic_mark');
+});
+
+test('v3.5 coaching: 8 splits, 5 experience tiers, 37 sub-muscles -> 20 3D mesh regions, fractional volume', () => {
+  assert(Object.keys(Coach.GOALS).length >= 10);
+  assert(Object.keys(Coach.SPLITS).length >= 8);
+  assert(Object.keys(Coach.EXPERIENCE).length >= 5);
+  assert(Object.keys(Data.SUB_MUSCLES).length >= 35);
+  Object.keys(Data.SUB_MUSCLES).forEach(k => assert(Data.MUSCLES[Data.SUB_MUSCLES[k].mesh], k + ' maps to invalid mesh region'));
+  for (const sp of Object.keys(Coach.SPLITS)) {
+    const p = Coach.normalizeProfile({ goal: 'muscle', split: sp, experience: 'novice', gear: Data.GEAR_PRESETS.gym.items, daysPerWeek: 4, sessionMinutes: 60 });
+    const plan = Coach.buildProgram(p, NOW);
+    assert.strictEqual(plan.days.length, 4, sp);
+    const vHalf = Coach.volume(plan.days, { secondaryWeight: 0.5 });
+    const vZero = Coach.volume(plan.days, { secondaryWeight: 0 });
+    assert(Object.keys(vHalf).some(g => vHalf[g] >= vZero[g]));
+    const bands = Coach.volumeBands(p);
+    assert(bands.chest.min < bands.chest.productiveLo && bands.chest.productiveHi < bands.chest.caution);
+  }
+});
+
+test('v3.5 readiness, arm-wrestling & smart coach Q&A', () => {
+  const s = DB.normalizeState({ onboarded: true, profile: { goal: 'armwrestling', experience: 'intermediate', daysPerWeek: 4, gear: Data.GEAR_PRESETS.gym.items.concat(['table']) } });
+  s.program = Coach.buildProgram(s.profile, NOW);
+  s.readinessLogs[Coach.dayKey(NOW)] = { sleepHrs: 5, soreness: 4, fatigue: 4, stress: 3, pain: true };
+  const rdy = Coach.readiness(s, NOW);
+  assert(rdy.score < 70 && rdy.painWarning.length > 20);
+  for (const topic of ['today', 'volume', 'progression', 'nutrition', 'program']) {
+    const ans = Coach.askCoach(s, topic, NOW, Food);
+    assert(ans.title && ans.recommendation && ans.data && ans.reasoning && ans.confidence, topic);
+  }
+});
+
+test('v3.5 nutrition: expanded Filipino foods, meal templates, grocery list & minor guardrail', () => {
+  assert(Food.FOODS.length >= 225);
+  assert(Food.search('inasal', []).length > 0);
+  assert(Food.search('tapsilog', []).length > 0);
+  assert(Food.search('tokwa', []).length > 0);
+  assert(Food.MEAL_TEMPLATES.length >= 3);
+  const tpl = Food.buildTemplatePlan('ph_budget_muscle');
+  assert(tpl.entries.length >= 5 && tpl.grocery.length >= 4 && tpl.totals.p >= 70);
+  const teen = DB.normalizeState({ profile: { age: 16, weightKg: 60, heightCm: 168, sex: 'male' }, foodPrefs: { aim: 'gain' } });
+  assert.strictEqual(Food.targets(teen, NOW).aim, 'keep');
+});
+
 if (!process.exitCode) console.log('\nAll ' + n + ' checks passed');

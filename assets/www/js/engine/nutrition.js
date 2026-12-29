@@ -9,9 +9,10 @@
   var MAP = {}; LIST.forEach(function (f) { MAP[f.id] = f; });
 
   var AIMS = {
-    lose: { name: 'Lose fat', line: 'A moderate deficit, never more than a fifth below what you burn.' },
-    keep: { name: 'Stay at my weight', line: 'Eat what you burn.' },
-    gain: { name: 'Gain muscle', line: 'A small surplus, so most of it goes where you want it.' }
+    lose:   { name: 'Cutting (lose fat)', line: 'A moderate deficit, never more than 20% below maintenance.' },
+    keep:   { name: 'Maintenance',        line: 'Eat near maintenance to hold weight and fuel training.' },
+    recomp: { name: 'Body recomposition', line: 'Near-maintenance calories with high protein (~2 g/kg) for gradual simultaneous progress.' },
+    gain:   { name: 'Lean bulk',          line: 'A controlled 150-300 kcal surplus to prioritize muscle gain.' }
   };
   var LIFESTYLES = { sitting: ['Mostly sitting', 1.3], feet: ['On my feet a lot', 1.45], physical: ['Physical work', 1.6] };
 
@@ -53,7 +54,7 @@
   function aimFor(p, prefs) {
     var aim = prefs.aim || ({ lean: 'lose', muscle: 'gain' })[p.goal] || 'keep', why = '';
     var bmi = p.weightKg / Math.pow(p.heightCm / 100, 2);
-    if (aim === 'lose' && p.age < 18) { aim = 'keep'; why = 'You are still growing, so IronPulse does not set a calorie deficit under 18.'; }
+    if ((aim === 'lose' || aim === 'gain') && p.age < 18) { aim = 'keep'; why = 'Under 18, IronPulse uses supportive maintenance guidance instead of automated cutting or bulking prescriptions.'; }
     else if (aim === 'lose' && bmi < 18.5) { aim = 'keep'; why = 'Your weight is already on the low side for your height, so IronPulse does not set a deficit.'; }
     return { aim: aim, why: why };
   }
@@ -84,7 +85,7 @@
     } else if (a.aim === 'gain') kcal = burn + Math.min(300, burn * 0.1);
     kcal = Math.round(kcal / 10) * 10;
     var ref = Math.min(p.weightKg, 27 * Math.pow(p.heightCm / 100, 2)); // protein follows lean size, not body fat
-    var protein = Math.round(ref * (a.aim === 'lose' ? 2 : 1.7) / 5) * 5, fat = Math.round(Math.max(ref * 0.8, kcal * 0.25 / 9) / 5) * 5;
+    var protein = Math.round(ref * (a.aim === 'lose' || a.aim === 'recomp' ? 2.0 : 1.75) / 5) * 5, fat = Math.round(Math.max(ref * 0.8, kcal * 0.25 / 9) / 5) * 5;
     return { kcal: kcal, p: protein, f: fat, c: Math.max(80, Math.round((kcal - protein * 4 - fat * 9) / 4 / 5) * 5), fi: Math.round(kcal / 1000 * 14), burn: Math.round(burn / 10) * 10, fromLog: !!real, aim: a.aim, note: a.why };
   }
 
@@ -109,7 +110,70 @@
       .filter(function (o) { return o.n.kcal <= left.kcal && o.n.p <= left.p + 15; }).sort(function (a, b) { return Math.abs(left.p - a.n.p) - Math.abs(left.p - b.n.p); }).slice(0, 3);
   }
 
-  var api = { FOODS: LIST, FOOD_MAP: MAP, GROUPS: F.GROUPS, AIMS: AIMS, LIFESTYLES: LIFESTYLES, MEALS: MEALS, search: search, amounts: amounts, total: total, targets: targets, bmr: bmr, mealNow: mealNow, frequent: frequent, ideas: ideas };
+
+  function daySplitTargets(state, isTrainingDay, now) {
+    var base = targets(state, now);
+    if (isTrainingDay) {
+      var cAdd = Math.round(base.c * 0.1 / 5) * 5;
+      return Object.assign({}, base, { kcal: base.kcal + cAdd * 4, c: base.c + cAdd, dayType: 'Training day (+carbs for fuel)' });
+    }
+    var cSub = Math.round(base.c * 0.08 / 5) * 5;
+    return Object.assign({}, base, { kcal: Math.max(1200, base.kcal - cSub * 4), c: Math.max(80, base.c - cSub), dayType: 'Rest day (steady protein)' });
+  }
+
+  var MEAL_TEMPLATES = [
+    {
+      id: 'ph_budget_muscle',
+      name: 'Pinoy Budget High-Protein',
+      note: 'Carinderia & palengke friendly (~₱180-260/day). Recipe values are estimates.',
+      meals: [
+        { meal: 0, items: [['u01129', 150], ['dboiled_saba', 95]] },
+        { meal: 1, items: [['dchicken_inasal', 210], ['u20045', 200]] },
+        { meal: 2, items: [['dcentury_tuna_water', 110], ['dtokwa_firm', 120], ['u20045', 160]] },
+        { meal: 3, items: [['dtaho_warm', 220]] }
+      ]
+    },
+    {
+      id: 'ph_lean_cut',
+      name: 'Pinoy Lean Cut',
+      note: 'High satiety with soups, fish, eggs, and moderate rice.',
+      meals: [
+        { meal: 0, items: [['u01129', 150], ['dboiled_kamote', 150]] },
+        { meal: 1, items: [['dsinigang_na_hipon', 320], ['u20045', 150]] },
+        { meal: 2, items: [['ddaing_na_bangus', 150], ['dmonggo_guisado', 240]] },
+        { meal: 3, items: [['dcentury_tuna_water', 110]] }
+      ]
+    },
+    {
+      id: 'ph_lean_bulk',
+      name: 'Pinoy Lean Bulk',
+      note: 'Higher rice & protein portions for steady training recovery.',
+      meals: [
+        { meal: 0, items: [['dtapsilog', 360], ['u01129', 50]] },
+        { meal: 1, items: [['dchicken_inasal', 210], ['u20045', 260], ['dtortang_talong', 165]] },
+        { meal: 2, items: [['dtokwat_baboy', 180], ['u20045', 220]] },
+        { meal: 3, items: [['dprotein_shake_with_milk', 276], ['dboiled_saba', 190]] }
+      ]
+    }
+  ];
+
+  function buildTemplatePlan(templateId) {
+    var tpl = MEAL_TEMPLATES.filter(function (t) { return t.id === templateId; })[0] || MEAL_TEMPLATES[0];
+    var entries = [], totals = { kcal: 0, p: 0, c: 0, f: 0, fi: 0 }, groceryMap = {};
+    tpl.meals.forEach(function (m) {
+      m.items.forEach(function (pair) {
+        var f = MAP[pair[0]]; if (!f) return;
+        var a = amounts(f.per, pair[1]);
+        entries.push({ id: f.id, name: f.name, grams: pair[1], meal: m.meal, kcal: a.kcal, p: a.p, c: a.c, f: a.f, fi: a.fi, est: f.dish ? 1 : undefined });
+        ['kcal', 'p', 'c', 'f', 'fi'].forEach(function (k) { totals[k] = Math.round((totals[k] + a[k]) * 10) / 10; });
+        groceryMap[f.name] = (groceryMap[f.name] || 0) + pair[1];
+      });
+    });
+    var grocery = Object.keys(groceryMap).map(function (name) { return { name: name, qty: groceryMap[name] + ' g', done: false }; });
+    return { template: tpl, entries: entries, totals: totals, grocery: grocery };
+  }
+
+  var api = { FOODS: LIST, FOOD_MAP: MAP, GROUPS: F.GROUPS, AIMS: AIMS, LIFESTYLES: LIFESTYLES, MEALS: MEALS, MEAL_TEMPLATES: MEAL_TEMPLATES, daySplitTargets: daySplitTargets, buildTemplatePlan: buildTemplatePlan, search: search, amounts: amounts, total: total, targets: targets, bmr: bmr, mealNow: mealNow, frequent: frequent, ideas: ideas };
   if (node) module.exports = api;
   root.IronPulseNutrition = api;
 })(typeof window !== 'undefined' ? window : globalThis);

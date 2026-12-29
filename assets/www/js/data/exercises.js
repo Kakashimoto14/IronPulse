@@ -12,6 +12,51 @@
   };
   Object.keys(MUSCLES).forEach(function (k) { MUSCLES[k] = { id: k, name: MUSCLES[k][0], group: MUSCLES[k][1] }; });
 
+  // Granular anatomical targets mapped cleanly onto the 20 3D mesh regions (zero mesh breakage)
+  var SUB_MUSCLES = {
+    upper_chest: ['Upper chest (clavicular)', 'Chest', 'upper_chest'],
+    mid_chest: ['Mid chest (sternal)', 'Chest', 'mid_chest'],
+    lower_chest: ['Lower chest (costal)', 'Chest', 'mid_chest'],
+    anterior_deltoid: ['Anterior deltoid', 'Shoulders', 'front_delts'],
+    lateral_deltoid: ['Lateral deltoid', 'Shoulders', 'side_delts'],
+    posterior_deltoid: ['Posterior deltoid', 'Shoulders', 'rear_delts'],
+    rotator_cuff: ['Rotator cuff', 'Shoulders', 'rear_delts'],
+    lats: ['Latissimus dorsi', 'Back', 'lats'],
+    upper_back: ['Upper back', 'Back', 'rhomboids'],
+    rhomboids: ['Rhomboids', 'Back', 'rhomboids'],
+    trapezius: ['Trapezius', 'Back', 'traps'],
+    spinal_erectors: ['Spinal erectors', 'Back', 'lower_back'],
+    biceps_long_head: ['Biceps long head', 'Arms', 'biceps'],
+    biceps_short_head: ['Biceps short head', 'Arms', 'biceps'],
+    brachialis: ['Brachialis', 'Arms', 'biceps'],
+    brachioradialis: ['Brachioradialis', 'Forearms', 'brachioradialis'],
+    triceps_long_head: ['Triceps long head', 'Arms', 'triceps'],
+    triceps_lateral_head: ['Triceps lateral head', 'Arms', 'triceps'],
+    triceps_medial_head: ['Triceps medial head', 'Arms', 'triceps'],
+    wrist_flexors: ['Wrist flexors', 'Forearms', 'wrist_flexors'],
+    wrist_extensors: ['Wrist extensors', 'Forearms', 'brachioradialis'],
+    pronators: ['Pronators', 'Forearms', 'pronators'],
+    supinators: ['Supinators', 'Forearms', 'pronators'],
+    finger_flexors: ['Finger flexors', 'Forearms', 'wrist_flexors'],
+    grip: ['Grip musculature', 'Forearms', 'wrist_flexors'],
+    quadriceps: ['Quadriceps', 'Legs', 'quads'],
+    hamstrings: ['Hamstrings', 'Legs', 'hamstrings'],
+    gluteus_maximus: ['Gluteus maximus', 'Legs', 'glutes'],
+    gluteus_medius: ['Gluteus medius', 'Legs', 'glutes'],
+    adductors: ['Adductors', 'Legs', 'quads'],
+    gastrocnemius: ['Gastrocnemius', 'Legs', 'calves'],
+    soleus: ['Soleus', 'Legs', 'calves'],
+    tibialis_anterior: ['Tibialis anterior', 'Legs', 'calves'],
+    rectus_abdominis: ['Rectus abdominis', 'Core', 'abs'],
+    obliques: ['Obliques', 'Core', 'obliques'],
+    transverse_abs: ['Transverse abdominis', 'Core', 'abs'],
+    spinal_stabilizers: ['Spinal stabilizers', 'Core', 'lower_back']
+  };
+  Object.keys(SUB_MUSCLES).forEach(function (k) {
+    SUB_MUSCLES[k] = { id: k, name: SUB_MUSCLES[k][0], group: SUB_MUSCLES[k][1], mesh: SUB_MUSCLES[k][2] };
+  });
+
+
   // Things a person may or may not have. Every exercise lists what it needs.
   var GEAR = {
     barbell: 'Barbell and rack', dumbbell: 'Dumbbells', bench: 'Bench', cable: 'Cable machine', machine: 'Gym machines',
@@ -284,8 +329,64 @@
     ['Kneel with the wheel under your shoulders.', 'Roll out as far as you can keep your back flat.', 'Pull back with your stomach, not your hips.'],
     'Lower back arching', 'Shorten the roll and tuck your tailbone first.', 'Breathe in as you roll out, out as you return.');
 
+
+  /* ---------- expanded arm-wrestling & forearm specialization ---------- */
+  X('aw_supination_strap', 'Supination Belt Pull', 'aw_pronation', 'aw', 'single', ['dumbbell'], 1, ['pronators', 'biceps'], ['wrist_flexors'], ['elbows'],
+    ['Wrap a belt or strap around the pinky side of your palm with elbow tucked at 90 degrees.', 'Rotate your forearm outward (palm up) while keeping your elbow anchored to your hip.', 'Lower smoothly under control without letting the wrist collapse.'],
+    'Jerking with the shoulder', 'Lock your upper arm against your ribs and move only through forearm rotation.', 'Breathe out as you supinate, in as you return.');
+  X('aw_wrist_extension', 'Dumbbell Wrist Extension', 'aw_rising', 'grip', 'single', ['dumbbell'], 1, ['brachioradialis'], ['wrist_flexors'], ['elbows'],
+    ['Rest your forearm palm-down across your thigh or a bench with the wrist hanging off.', 'Extend the back of your hand upward smoothly for a full contraction.', 'Lower slowly for 2 to 3 seconds to build elbow-tendon resilience.'],
+    'Using momentum from the elbow', 'Keep the forearm pinned flat and use a light, strict load.', 'Breathe out as you lift, in as you lower.');
+  X('aw_finger_containment', 'Finger Containment Roll', 'aw_cupping', 'aw', 'single', ['dumbbell'], 1, ['wrist_flexors'], ['brachioradialis'], ['elbows'],
+    ['Hold a dumbbell with forearm supported palm-up and let it roll down to your fingertips.', 'Curl your fingers tightly closed first, then cup your wrist inward.', 'Control the unroll slowly; avoid heavy ballistic drops on finger tendons.'],
+    'Dropping the weight onto the fingertips', 'Use a smooth 2-second lowering phase and moderate reps (10 to 15).', 'Breathe out as you curl and cup, in as you unroll.');
+  X('aw_ulnar_deviation', 'Ulnar Deviation Lever', 'aw_rising', 'aw', 'single', ['dumbbell'], 2, ['wrist_flexors', 'brachioradialis'], ['pronators'], ['elbows'],
+    ['Hold a light dumbbell or lever bar by one end behind your hip with arm straight.', 'Tilt your wrist downward and back (pinky side leading) to train low-hand chop strength.', 'Start conservatively; connective tissue adapts slower than muscle.'],
+    'Loading too heavy too soon', 'Build tendon tolerance with 12 to 15 clean reps before adding weight.', 'Breathe out on the lever lift, in as you lower.');
+
+  var MESH_TO_SUB = {
+    upper_chest: ['upper_chest'], mid_chest: ['mid_chest', 'lower_chest'],
+    front_delts: ['anterior_deltoid'], side_delts: ['lateral_deltoid'], rear_delts: ['posterior_deltoid', 'rotator_cuff'],
+    traps: ['trapezius'], lats: ['lats'], rhomboids: ['rhomboids', 'upper_back'], lower_back: ['spinal_erectors'],
+    biceps: ['biceps_long_head', 'biceps_short_head', 'brachialis'], triceps: ['triceps_long_head', 'triceps_lateral_head', 'triceps_medial_head'],
+    brachioradialis: ['brachioradialis', 'wrist_extensors'], wrist_flexors: ['wrist_flexors', 'finger_flexors', 'grip'], pronators: ['pronators', 'supinators'],
+    abs: ['rectus_abdominis', 'transverse_abs'], obliques: ['obliques'],
+    glutes: ['gluteus_maximus', 'gluteus_medius'], quads: ['quadriceps', 'adductors'], hamstrings: ['hamstrings'], calves: ['gastrocnemius', 'soleus']
+  };
+  var PATTERN_STAB = {
+    hpush: ['abs', 'rear_delts'], incline: ['abs', 'rear_delts'], dip: ['abs', 'traps'],
+    vpush: ['abs', 'glutes', 'lower_back'], vpull: ['abs', 'wrist_flexors'], hpull: ['lower_back', 'abs'],
+    squat: ['abs', 'lower_back', 'obliques'], hinge: ['abs', 'lats', 'wrist_flexors'], lunge: ['abs', 'obliques', 'calves'],
+    aw: ['biceps', 'abs'], grip: ['biceps'], power: ['abs', 'lower_back'], conditioning: ['abs'], core: ['lower_back']
+  };
+  var DIFF_LABEL = { 1: 'Beginner', 2: 'Intermediate', 3: 'Advanced' };
+
   var MAP = {};
-  LIST.forEach(function (ex) { MAP[ex.id] = ex; });
+  LIST.forEach(function (ex) {
+    ex.difficulty = DIFF_LABEL[ex.level] || 'Intermediate';
+    var usedM = {};
+    ex.primary.concat(ex.secondary).forEach(function (m) { usedM[m] = 1; });
+    ex.stabilizers = (PATTERN_STAB[ex.pattern] || ['abs']).filter(function (m) { return !usedM[m] && MUSCLES[m]; });
+    var subs = [];
+    ex.primary.forEach(function (m) { (MESH_TO_SUB[m] || []).forEach(function (s) { if (subs.indexOf(s) === -1) subs.push(s); }); });
+    if (ex.id === 'aw_supination_strap') subs = ['supinators', 'biceps_short_head'];
+    else if (ex.id === 'aw_wrist_extension') subs = ['wrist_extensors', 'brachioradialis'];
+    else if (ex.id === 'aw_finger_containment') subs = ['finger_flexors', 'wrist_flexors', 'grip'];
+    else if (ex.id === 'seated_calf_raise') subs = ['soleus'];
+    else if (ex.id === 'standing_calf_raise') subs = ['gastrocnemius', 'soleus'];
+    else if (ex.id === 'hammer_curl') subs = ['brachioradialis', 'brachialis'];
+    else if (ex.id === 'incline_db_curl') subs = ['biceps_long_head', 'biceps_short_head'];
+    else if (ex.id === 'overhead_extension') subs = ['triceps_long_head', 'triceps_medial_head'];
+    ex.subMuscles = subs;
+    ex.rom = ex.load === 'time' ? 'Hold rigid anatomical alignment for the full target duration.' : 'Move through a full, pain-free range of motion with a controlled 2-3s eccentric.';
+    ex.safety = ex.pattern === 'aw'
+      ? 'Connective-tissue warning: elbow and wrist tendons adapt slower than muscle. Avoid maximal 1RM testing and progress conservatively; gym lifts supplement but do not replace coached table practice.'
+      : ex.joints.length
+        ? 'Joint considerations: ' + ex.joints.join(', ').replace(/_/g, ' ') + '. Stop immediately if you feel sharp joint pain.'
+        : 'Maintain neutral spine alignment and controlled tempo throughout every rep.';
+    MAP[ex.id] = ex;
+  });
+
 
   function has(ex, items) { return ex.gear.every(function (g) { return items.indexOf(g) !== -1; }); }
   // Other exercises that train the same thing, best match first
@@ -302,7 +403,7 @@
     }).filter(function (r) { return r.s >= 3; }).sort(function (a, b) { return b.s - a.s; }).map(function (r) { return r.ex; });
   }
 
-  var api = { MUSCLES: MUSCLES, GEAR: GEAR, GEAR_PRESETS: GEAR_PRESETS, LOADS: LOADS, EXERCISES: LIST, EXERCISE_MAP: MAP, has: has, alternatives: alternatives };
+  var api = { MUSCLES: MUSCLES, SUB_MUSCLES: SUB_MUSCLES, GEAR: GEAR, GEAR_PRESETS: GEAR_PRESETS, LOADS: LOADS, EXERCISES: LIST, EXERCISE_MAP: MAP, has: has, alternatives: alternatives };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.IronPulseData = api;
 })(typeof window !== 'undefined' ? window : globalThis);

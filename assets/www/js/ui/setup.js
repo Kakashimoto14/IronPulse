@@ -23,7 +23,7 @@
 
   var STEPS = [
     { key: 'goal', title: 'What do you want most?', html: function (d) { return picks(Object.keys(Coach.GOALS).map(function (k) { return [k, Coach.GOALS[k].name, Coach.GOALS[k].line]; }), d.goal); }, ok: function (d) { return d.goal; } },
-    { key: 'experience', title: 'How long have you been lifting?', html: function (d) { return picks([['beginner', 'New to it', 'Under six months, or coming back after a long break.'], ['intermediate', 'A while', 'Six months to three years of regular training.'], ['advanced', 'Years', 'You know the big lifts and how hard you can push.']], d.experience); }, ok: function (d) { return d.experience; } },
+    { key: 'experience', title: 'How long have you been lifting?', html: function (d) { return picks(Object.keys(Coach.EXPERIENCE).map(function (k) { return [k, Coach.EXPERIENCE[k].name, Coach.EXPERIENCE[k].line]; }), d.experience); }, ok: function (d) { return d.experience; } },
     { key: 'gear', title: 'What can you train with?', html: function (d) {
       return '<div class="hs" style="margin-bottom:16px">' + Object.keys(Data.GEAR_PRESETS).map(function (k) { return '<button type="button" class="chip" data-do="obPreset" data-arg="' + k + '">' + Data.GEAR_PRESETS[k].name + '</button>'; }).join('') + '</div>' + picks(Object.keys(Data.GEAR).map(function (k) { return [k, Data.GEAR[k]]; }), d.gear, true) + '<p class="dim small" style="margin-top:14px">Nothing ticked means bodyweight only. You can change this for a single day too.</p>'; }, ok: function () { return true; } },
     { key: 'weekdays', title: 'Which days can you train?', html: function (d) {

@@ -8,19 +8,45 @@
   var MAP = D.EXERCISE_MAP;
 
   var GOALS = {
-    muscle:      { name: 'Build muscle',        line: 'More size, trained close to failure.',         main: [6, 10],  iso: [10, 15], rest: [150, 75],  vol: 1 },
-    strength:    { name: 'Get stronger',        line: 'Heavier barbell lifts, longer rests.',         main: [3, 6],   iso: [8, 12],  rest: [180, 90],  vol: 0.8 },
-    lean:        { name: 'Lose fat, keep muscle', line: 'Strength work with shorter rests.',          main: [6, 10],  iso: [10, 15], rest: [120, 60],  vol: 0.85 },
-    athletic:    { name: 'Move better',         line: 'Power, single-leg work and conditioning.',     main: [4, 8],   iso: [8, 12],  rest: [150, 60],  vol: 0.75 },
-    calisthenics:{ name: 'Master bodyweight',   line: 'Pull-ups, dips and harder variations.',        main: [5, 12],  iso: [8, 15],  rest: [150, 75],  vol: 0.85 },
-    armwrestling:{ name: 'Win at arm wrestling', line: 'Hand, wrist and pulling strength.',           main: [5, 8],   iso: [8, 12],  rest: [150, 90],  vol: 0.8 }
+    muscle:          { name: 'Hypertrophy',            line: 'Balanced bodybuilding volume trained 1-2 reps from failure.', main: [6, 10],  iso: [10, 15], rest: [150, 75],  vol: 1.0 },
+    strength:        { name: 'Strength',               line: 'Heavier compound lifts with longer rests.',                   main: [3, 6],   iso: [8, 12],  rest: [180, 90],  vol: 0.8 },
+    lean:            { name: 'Fat loss, keep muscle',  line: 'Preserve strength and muscle with managed fatigue.',          main: [6, 10],  iso: [10, 15], rest: [120, 60],  vol: 0.85 },
+    lean_bulk:       { name: 'Lean bulking',           line: 'Progressive overload and steady hypertrophy accumulation.',   main: [6, 12],  iso: [10, 15], rest: [150, 75],  vol: 1.05 },
+    maintenance:     { name: 'Maintenance',            line: 'Hold muscle and strength with efficient minimum volume.',     main: [6, 10],  iso: [10, 15], rest: [120, 60],  vol: 0.65 },
+    general_fitness: { name: 'General fitness',        line: 'Well-rounded strength, mobility and everyday energy.',        main: [8, 12],  iso: [10, 15], rest: [120, 60],  vol: 0.8 },
+    physique:        { name: 'Physique specialization',line: 'Extra weekly work for chosen priority muscle groups.',        main: [6, 12],  iso: [10, 16], rest: [135, 60],  vol: 1.05 },
+    athletic:        { name: 'Athletic performance',   line: 'Power, single-leg work and conditioning.',                    main: [4, 8],   iso: [8, 12],  rest: [150, 60],  vol: 0.75 },
+    calisthenics:    { name: 'Calisthenics',           line: 'Pull-ups, dips and progressive bodyweight control.',          main: [5, 12],  iso: [8, 15],  rest: [150, 75],  vol: 0.85 },
+    armwrestling:    { name: 'Arm wrestling',          line: 'Pronation, cupping, rising, back pressure & tendon care.',    main: [5, 8],   iso: [10, 15], rest: [150, 90],  vol: 0.8 }
   };
   // Goals saved by earlier versions
   var OLD_GOALS = { strength: 'strength', mass: 'muscle', aesthetics: 'muscle', powerbuilding: 'strength', armwrestling: 'armwrestling', calisthenics: 'calisthenics', athletic: 'athletic', combat: 'athletic' };
   var OLD_GEAR = { hybrid: 'gym', gym: 'gym', dumbbell: 'dumbbell', calisthenics: 'calisthenics', armwrestling: 'gym' };
 
   var SPLITS = {
-    auto: { name: 'Best fit for my days' }, full: { name: 'Full body' }, upper_lower: { name: 'Upper and lower' }, ppl: { name: 'Push, pull, legs' }
+    auto:        { name: 'Auto-selected for my days' },
+    full:        { name: 'Full body' },
+    upper_lower: { name: 'Upper / Lower' },
+    ppl:         { name: 'Push / Pull / Legs' },
+    arnold:      { name: 'Arnold (Chest-Back / Delts-Arms / Legs)' },
+    bro:         { name: 'Body-part split' },
+    torso_limbs: { name: 'Torso / Limbs' },
+    ul_spec:     { name: 'Upper / Lower + Specialization' }
+  };
+  var EXPERIENCE = {
+    beginner:     { name: 'Beginner',           line: 'Under 6 months lifting or returning after a long break.', lvl: 1, baseVol: 8 },
+    novice:       { name: 'Novice',             line: '6 to 12 months of consistent training.',                   lvl: 2, baseVol: 9.5 },
+    intermediate: { name: 'Intermediate',       line: '1 to 3 years of progressive training.',                    lvl: 2, baseVol: 11 },
+    advanced:     { name: 'Advanced',           line: '3+ years with solid technique and recovery awareness.',    lvl: 3, baseVol: 13.5 },
+    elite:        { name: 'Highly experienced', line: '5+ years; fine-tuned volume and specialization blocks.',   lvl: 3, baseVol: 15 }
+  };
+  var BLOCK_TYPES = {
+    accumulation:   { name: 'Volume accumulation', note: 'Gradually build productive sets across 4-5 weeks.' },
+    intensification:{ name: 'Intensification',     note: 'Slightly heavier loads and lower reps while holding volume.' },
+    specialization: { name: 'Specialization',      note: 'Prioritize 1-2 focus muscles while others hold maintenance.' },
+    maintenance:    { name: 'Maintenance',         note: 'Keep strength and size with minimal fatigue.' },
+    deload:         { name: 'Deload',              note: 'Reduced sets and ~15% lighter loads to clear fatigue.' },
+    return:         { name: 'Return to training',  note: 'Conservative ramp-up after a break.' }
   };
 
   // The muscles a week is balanced around
@@ -47,8 +73,16 @@
     legsB: ['Legs B', 'Hips and hamstrings', ['hinge', 'squat', 'glute', 'quad_iso', 'calf', 'core']],
     power: ['Power', 'Jumps, throws, single leg', ['power', 'lunge', 'power', 'hpull', 'conditioning', 'core']],
     engine: ['Upper power', 'Press, pull, conditioning', ['vpush', 'vpull', 'power', 'hpush', 'conditioning', 'core']],
-    tableA: ['Table A', 'Pronation and back pressure', ['aw', 'aw', 'vpull', 'biceps', 'grip', 'core']],
-    tableB: ['Table B', 'Cup and side pressure', ['aw', 'aw', 'hpull', 'hpush', 'aw', 'core']]
+    chestBack: ['Chest & Back', 'Antagonist upper torso', ['hpush', 'vpull', 'incline', 'hpull', 'chest_iso', 'lat_iso']],
+    deltsArms: ['Shoulders & Arms', 'Delts, biceps, triceps', ['vpush', 'side_delt', 'biceps', 'triceps', 'rear_delt', 'biceps']],
+    torsoA: ['Torso', 'Chest, back, shoulders', ['hpush', 'hpull', 'vpush', 'vpull', 'chest_iso', 'rear_delt']],
+    limbsA: ['Limbs', 'Legs and arms', ['squat', 'hinge', 'biceps', 'triceps', 'calf', 'core']],
+    chestDay: ['Chest & Core', 'Pressing and pec isolation', ['hpush', 'incline', 'dip', 'chest_iso', 'core']],
+    backDay: ['Back & Rear Delts', 'Vertical and horizontal pulls', ['vpull', 'hpull', 'lat_iso', 'trap', 'rear_delt']],
+    armsDay: ['Shoulders & Arms', 'Delts, biceps, triceps, forearms', ['vpush', 'side_delt', 'biceps', 'triceps', 'grip']],
+    specDay: ['Specialization', 'Priority muscle focus', ['incline', 'vpull', 'side_delt', 'biceps', 'triceps', 'calf']],
+    tableA: ['Table A', 'Pronation, rising and back pressure', ['aw', 'aw', 'vpull', 'biceps', 'grip', 'core']],
+    tableB: ['Table B', 'Cupping, supination and side pressure', ['aw', 'aw', 'hpull', 'hpush', 'aw', 'core']]
   };
 
   function layout(goal, split, n) {
@@ -57,6 +91,10 @@
     if (split === 'full') return ['fullA', 'fullB', 'fullC', 'fullA', 'fullB', 'fullC'].slice(0, n);
     if (split === 'upper_lower') return ['upperA', 'lowerA', 'upperB', 'lowerB', 'upperA', 'lowerA'].slice(0, n);
     if (split === 'ppl') return ['pushA', 'pullA', 'legsA', 'pushB', 'pullB', 'legsB'].slice(0, n);
+    if (split === 'arnold') return ['chestBack', 'deltsArms', 'legsA', 'chestBack', 'deltsArms', 'legsB'].slice(0, n);
+    if (split === 'bro') return ['chestDay', 'backDay', 'legsA', 'armsDay', 'upperB', 'legsB'].slice(0, n);
+    if (split === 'torso_limbs') return ['torsoA', 'limbsA', 'torsoA', 'limbsA', 'torsoA', 'limbsA'].slice(0, n);
+    if (split === 'ul_spec') return ['upperA', 'lowerA', 'specDay', 'upperB', 'lowerB', 'specDay'].slice(0, n);
     return [['fullA', 'fullB'], ['fullA', 'fullB', 'fullC'], ['upperA', 'lowerA', 'upperB', 'lowerB'], ['upperA', 'lowerA', 'pushA', 'pullA', 'legsB'], ['pushA', 'pullA', 'legsA', 'pushB', 'pullB', 'legsB']][n - 2];
   }
 
@@ -66,7 +104,7 @@
     glute: ['hinge'], ham_iso: ['glute', 'hinge'], quad_iso: ['lunge', 'squat'], side_delt: ['vpush'], rear_delt: ['hpull'], chest_iso: ['hpush'], lat_iso: ['hpull'],
     trap: ['rear_delt'], biceps: ['vpull'], triceps: ['hpush'], lunge: ['squat'], squat: ['lunge'], power: ['conditioning', 'squat'], conditioning: ['core'], grip: ['vpull', 'core'], aw: ['grip', 'biceps'], calf: ['core']
   };
-  var LEVEL = { beginner: 1, intermediate: 2, advanced: 3 };
+  var LEVEL = { beginner: 1, novice: 2, intermediate: 2, advanced: 3, elite: 3 };
 
   function normalizeProfile(p) {
     p = Object.assign({}, p);
@@ -145,30 +183,78 @@
     return Math.round(s / 60);
   }
 
-  // Hard sets each muscle group gets. Helping muscles count half.
-  function volume(days) {
-    var v = {};
+  // Configurable direct + fractional indirect working sets (evidence-informed estimate, not a lab measurement)
+  function volume(days, opts) {
+    var v = {}, secW = opts && typeof opts.secondaryWeight === 'number' ? opts.secondaryWeight : 0.5;
     Object.keys(GROUPS).forEach(function (g) { v[g] = 0; });
-    days.forEach(function (d) { d.exercises.forEach(function (it) {
+    (days || []).forEach(function (d) { (d.exercises || []).forEach(function (it) {
       var ex = MAP[it.exerciseId]; if (!ex) return;
+      var sets = it.sets != null && !Array.isArray(it.sets) ? it.sets : (it.sets || []).filter(function (s) { return s.done && !s.warmup; }).length;
       Object.keys(GROUPS).forEach(function (g) {
-        var m = GROUPS[g].muscles, sets = it.sets != null && !Array.isArray(it.sets) ? it.sets : (it.sets || []).filter(function (s) { return s.done && !s.warmup; }).length;
+        var m = GROUPS[g].muscles;
         if (ex.primary.some(function (x) { return m.indexOf(x) !== -1; })) v[g] += sets;
-        else if (ex.secondary.some(function (x) { return m.indexOf(x) !== -1; })) v[g] += sets / 2;
+        else if (ex.secondary.some(function (x) { return m.indexOf(x) !== -1; })) v[g] += sets * secW;
       });
     }); });
+    Object.keys(v).forEach(function (g) { v[g] = Math.round(v[g] * 10) / 10; });
     return v;
+  }
+  function volumeBreakdown(days, opts) {
+    var out = {}, secW = opts && typeof opts.secondaryWeight === 'number' ? opts.secondaryWeight : 0.5;
+    Object.keys(GROUPS).forEach(function (g) { out[g] = { direct: 0, indirect: 0, effective: 0, freq: 0 }; });
+    (days || []).forEach(function (d) {
+      var hit = {};
+      (d.exercises || []).forEach(function (it) {
+        var ex = MAP[it.exerciseId]; if (!ex) return;
+        var sets = it.sets != null && !Array.isArray(it.sets) ? it.sets : (it.sets || []).filter(function (s) { return s.done && !s.warmup; }).length;
+        Object.keys(GROUPS).forEach(function (g) {
+          var m = GROUPS[g].muscles;
+          if (ex.primary.some(function (x) { return m.indexOf(x) !== -1; })) { out[g].direct += sets; hit[g] = 1; }
+          else if (ex.secondary.some(function (x) { return m.indexOf(x) !== -1; })) { out[g].indirect += sets; hit[g] = 1; }
+        });
+      });
+      Object.keys(hit).forEach(function (g) { out[g].freq += 1; });
+    });
+    Object.keys(out).forEach(function (g) {
+      out[g].effective = Math.round((out[g].direct + out[g].indirect * secW) * 10) / 10;
+    });
+    return out;
+  }
+  function subMuscleVolume(days, opts) {
+    var out = {}, secW = opts && typeof opts.secondaryWeight === 'number' ? opts.secondaryWeight : 0.5;
+    (days || []).forEach(function (d) { (d.exercises || []).forEach(function (it) {
+      var ex = MAP[it.exerciseId]; if (!ex) return;
+      var sets = it.sets != null && !Array.isArray(it.sets) ? it.sets : (it.sets || []).filter(function (s) { return s.done && !s.warmup; }).length;
+      (ex.subMuscles || ex.primary || []).forEach(function (sm) { out[sm] = Math.round(((out[sm] || 0) + sets) * 10) / 10; });
+      (ex.secondary || []).forEach(function (m) { out[m] = Math.round(((out[m] || 0) + sets * secW) * 10) / 10; });
+    }); });
+    return out;
   }
   function targets(p) {
     p = normalizeProfile(p);
-    var base = { beginner: 8, intermediate: 11, advanced: 14 }[p.experience] * GOALS[p.goal].vol, t = {};
+    var expBase = (EXPERIENCE[p.experience] && EXPERIENCE[p.experience].baseVol) || 11;
+    var base = expBase * GOALS[p.goal].vol, t = {};
     if (p.recoveryMode === 'shift') base *= 0.85;
     base *= Math.min(1, 0.55 + p.sessionMinutes * p.daysPerWeek / 400);
     Object.keys(GROUPS).forEach(function (g) {
       var k = { calves: 0.6, core: 0.7, hams: 0.8, glutes: 0.9 }[g] || 1;
-      t[g] = Math.round(base * k * (p.focus.indexOf(g) !== -1 ? 1.4 : 1));
+      t[g] = Math.round(base * k * (p.focus.indexOf(g) !== -1 ? 1.35 : 1));
     });
     return t;
+  }
+  // Configurable minimum / productive / high-volume caution bands (ranges, never universal absolutes)
+  function volumeBands(p) {
+    var t = targets(p), out = {};
+    Object.keys(t).forEach(function (g) {
+      var mid = t[g];
+      out[g] = {
+        min: Math.max(3, Math.round(mid * 0.55)),
+        productiveLo: Math.max(4, Math.round(mid * 0.8)),
+        productiveHi: Math.round(mid * 1.25),
+        caution: Math.max(18, Math.round(mid * 1.65))
+      };
+    });
+    return out;
   }
 
   var FILL = { chest: ['chest_iso', 'hpush'], back: ['hpull', 'lat_iso', 'vpull'], shoulders: ['side_delt', 'rear_delt'], arms: ['biceps', 'triceps'], legs: ['quad_iso', 'squat', 'lunge'], hams: ['ham_iso', 'hinge'], glutes: ['glute', 'lunge'], calves: ['calf'], core: ['core'] };
@@ -340,7 +426,7 @@
     if (ex.load === 'body' || ex.load === 'time') return 0;
     var k = START[ex.id] || .1;
     k *= p.sex === 'female' ? .65 : 1;
-    k *= { beginner: .75, intermediate: 1, advanced: 1.3 }[p.experience] || 1;
+    k *= { beginner: .75, novice: .88, intermediate: 1, advanced: 1.25, elite: 1.4 }[p.experience] || 1;
     return roundTo(k * Math.min(100, p.weightKg || 65), ex);
   }
   function history(state, id) {
@@ -461,7 +547,93 @@
     if (!pr.days.length) state.program = null;
   }
 
-  var api = { GOALS: GOALS, SPLITS: SPLITS, GROUPS: GROUPS, WEEKS: WEEKS, normalizeProfile: normalizeProfile, buildProgram: buildProgram, prescribe: prescribe, minutes: minutes, volume: volume, targets: targets, blockWeek: blockWeek, sessionsInBlock: sessionsInBlock, adapt: adapt,
+
+  /* ---------- Readiness & Recovery Intelligence (honest estimates, never medical diagnoses) ---------- */
+  function readiness(state, now) {
+    now = now || Date.now();
+    var p = normalizeProfile(state.profile || {});
+    var f = fatigue(state.sessions || [], now, p.recoveryMode === 'shift');
+    var k = dayKey(now);
+    var log = (state.readinessLogs && state.readinessLogs[k]) || null;
+    var vals = Object.keys(f).map(function (m) { return f[m]; });
+    var avgFatigue = vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : 0;
+
+    var score = Math.round((1 - avgFatigue * 0.45) * 100);
+    if (log) {
+      if (log.sleepHrs != null) score += log.sleepHrs >= 7.5 ? 5 : log.sleepHrs < 6 ? -18 : -6;
+      if (log.soreness != null) score -= (log.soreness - 1) * 4;
+      if (log.fatigue != null) score -= (log.fatigue - 1) * 5;
+      if (log.stress != null) score -= (log.stress - 1) * 3;
+    }
+    score = Math.max(15, Math.min(100, Math.round(score)));
+    var label = score >= 80 ? 'High' : score >= 60 ? 'Moderate' : 'Low';
+    var painWarning = log && log.pain
+      ? 'You flagged pain or sharp discomfort today. Avoid loading the painful movement, reduce range/intensity, and consult a healthcare professional if pain persists.'
+      : '';
+    return {
+      score: score,
+      label: label,
+      estimatedMuscleFatigue: f,
+      soreness: log ? log.soreness : null,
+      sleepHrs: log ? log.sleepHrs : null,
+      hasCheckin: !!log,
+      painWarning: painWarning,
+      disclaimer: 'Estimated from recent volume, RIR, elapsed time, and optional check-ins — not a direct physiological measurement.'
+    };
+  }
+
+  /* ---------- Transparent Data-Grounded Smart Coach Q&A ---------- */
+  function askCoach(state, topic, now, foodApi) {
+    now = now || Date.now();
+    var p = normalizeProfile(state.profile || {});
+    var secW = state.coachPrefs && typeof state.coachPrefs.secondaryWeight === 'number' ? state.coachPrefs.secondaryWeight : 0.5;
+    var rdy = readiness(state, now);
+    var pr = state.program;
+
+    if (topic === 'today') {
+      var row = schedule(state, now, 1, now)[0];
+      if (!pr) return { title: 'What should I train today?', recommendation: 'Build a training plan first.', data: 'No active program found.', reasoning: 'IronPulse schedules sessions from your plan queue.', confidence: 'High (direct app state)', action: { do: 'setup', label: 'Build my plan' } };
+      if (row.dayIndex == null) {
+        return { title: 'What should I train today?', recommendation: 'Scheduled rest day — focus on sleep, protein, and light movement.', data: 'General readiness estimate: ' + rdy.score + '/100 (' + rdy.label + ').', reasoning: 'Rest days clear local and systemic fatigue so your next session progresses cleanly.', confidence: 'Moderate (plan + readiness estimate)', action: { do: 'chooseDay', label: 'Train anyway' } };
+      }
+      var d = pr.days[row.dayIndex % pr.days.length];
+      var recText = rdy.painWarning ? 'Modify or skip painful lifts in ' + d.title + '.' : rdy.score < 55 ? 'Train ' + d.title + ' with Low Energy adjustment (-1 set per lift).' : 'Complete ' + d.title + ' as planned (' + minutes(d.exercises) + ' min).';
+      return { title: 'What should I train today?', recommendation: recText, data: 'Next in queue: ' + d.title + ' (' + d.exercises.length + ' lifts). Readiness estimate: ' + rdy.score + '/100.', reasoning: rdy.painWarning || 'Queue scheduling ensures missed days are never skipped and muscle balance stays intact.', confidence: rdy.hasCheckin ? 'Moderate (plan + today check-in)' : 'Estimate (plan + session history)', action: { do: 'start', label: 'Start ' + d.title } };
+    }
+
+    if (topic === 'volume' || topic === 'undertrained' || topic === 'high_volume') {
+      if (!pr) return { title: 'Weekly volume distribution', recommendation: 'Create a program to analyze weekly set distribution.', data: 'No active plan.', reasoning: 'Volume bands compare planned direct + fractional indirect sets against your level.', confidence: 'High', action: { do: 'setup', label: 'Build my plan' } };
+      var vb = volumeBreakdown(pr.days, { secondaryWeight: secW }), bands = volumeBands(p);
+      var low = [], high = [];
+      Object.keys(vb).forEach(function (g) {
+        if (vb[g].effective < bands[g].min) low.push(GROUPS[g].name + ' (' + vb[g].effective + ' sets)');
+        if (vb[g].effective > bands[g].caution) high.push(GROUPS[g].name + ' (' + vb[g].effective + ' sets)');
+      });
+      var rec = low.length ? 'Consider adding 2-3 direct sets for: ' + low.join(', ') + '.' : high.length ? 'Watch recovery on high-volume areas: ' + high.join(', ') + '.' : 'Your weekly volume sits inside productive ranges across all muscle groups.';
+      return { title: 'Weekly volume balance', recommendation: rec, data: 'Indirect credit: ' + secW + 'x. ' + (low.length ? 'Below min: ' + low.length + ' groups. ' : '') + (high.length ? 'Above caution: ' + high.length + ' groups.' : 'No excessive-volume warnings.'), reasoning: 'Estimated effective sets combine direct working sets (1.0x) and indirect helper sets (' + secW + 'x). Individual recoverable volume varies.', confidence: 'Estimate (configurable heuristic)', action: { do: 'tab', arg: 'plan', label: 'View Plan Balance' } };
+    }
+
+    if (topic === 'progression') {
+      var recent = (state.sessions || []).slice(-10);
+      if (recent.length < 2) return { title: 'Am I progressing?', recommendation: 'Log at least 2-3 sessions to establish a real trend.', data: (state.sessions || []).length + ' session(s) logged so far.', reasoning: 'Single sessions fluctuate with sleep and hydration; multi-session trends are reliable.', confidence: 'Low (insufficient history)', action: { do: 'tab', arg: 'progress', label: 'Open Progress' } };
+      var prs = recent.reduce(function (n, s) { return n + (s.prs ? s.prs.length : 0); }, 0);
+      var adv = advice(state, now);
+      var recP = adv.length ? adv[0].title + ': ' + adv[0].text : prs > 0 ? 'Solid momentum — keep applying double progression (reps first, then load).' : 'Steady execution. Push 1 clean rep closer to the top of your rep range next session.';
+      return { title: 'Am I progressing?', recommendation: recP, data: recent.length + ' recent sessions, ' + prs + ' PR(s) logged.', reasoning: 'IronPulse tracks full working-set consistency, RIR, and stalls across sessions rather than chasing single-set ego lifts.', confidence: 'Moderate (logged sessions)', action: { do: 'tab', arg: 'progress', label: 'Inspect Strength Curves' } };
+    }
+
+    if (topic === 'nutrition' && foodApi) {
+      var eaten = foodApi.total((state.food && state.food[dayKey(now)]) || []), aim = foodApi.targets(state, now);
+      var pGap = Math.max(0, Math.round(aim.p - eaten.p)), kLeft = Math.round(aim.kcal - eaten.kcal);
+      var picks = foodApi.ideas({ p: pGap, kcal: Math.max(0, kLeft) });
+      var recN = pGap <= 10 ? 'Protein target is nearly met for today.' : picks.length ? 'Close your ' + pGap + ' g protein gap with ' + picks.map(function (x) { return x.f.name; }).join(', ') + '.' : 'Aim for a lean protein serving (chicken breast, bangus, eggs, or tokwa) to close the ' + pGap + ' g gap.';
+      return { title: 'What should I eat today?', recommendation: recN, data: Math.round(eaten.kcal) + ' / ' + aim.kcal + ' kcal eaten; ' + Math.round(eaten.p) + ' / ' + aim.p + ' g protein.', reasoning: aim.fromLog ? 'Target adapted from your recent 2-4 week calorie and weight trend.' : 'Target estimated via Mifflin-St Jeor and bodyweight-scaled protein range.', confidence: aim.fromLog ? 'Moderate (log-adapted)' : 'Estimate (formula-based)', action: { do: 'tab', arg: 'food', label: 'Open Food Log' } };
+    }
+
+    return { title: 'Program & recovery check', recommendation: p.goal === 'armwrestling' ? 'Keep elbow/wrist tendon loading progressive and reserve maximal table pulls for rested days.' : 'Stay consistent with your planned days and log RIR honestly on working sets.', data: 'Goal: ' + GOALS[p.goal].name + ', Level: ' + (EXPERIENCE[p.experience] ? EXPERIENCE[p.experience].name : p.experience) + ', Readiness: ' + rdy.score + '/100.', reasoning: 'Consistency and controlled fatigue beat frequent program hopping.', confidence: 'Moderate', action: { do: 'tab', arg: 'plan', label: 'Review Plan' } };
+  }
+
+  var api = { GOALS: GOALS, SPLITS: SPLITS, EXPERIENCE: EXPERIENCE, BLOCK_TYPES: BLOCK_TYPES, GROUPS: GROUPS, WEEKS: WEEKS, volumeBreakdown: volumeBreakdown, subMuscleVolume: subMuscleVolume, volumeBands: volumeBands, readiness: readiness, askCoach: askCoach, normalizeProfile: normalizeProfile, buildProgram: buildProgram, prescribe: prescribe, minutes: minutes, volume: volume, targets: targets, blockWeek: blockWeek, sessionsInBlock: sessionsInBlock, adapt: adapt,
     dayKey: dayKey, trains: trains, schedule: schedule, weekStart: weekStart, e1rm: e1rm, rirOf: rirOf, history: history, best: best, target: target, nextSet: nextSet, warmups: warmups, step: step, roundTo: roundTo, fatigue: fatigue, advice: advice, tier: tier, upgradeProgram: upgradeProgram };
   if (node) module.exports = api;
   root.IronPulseCoach = api;

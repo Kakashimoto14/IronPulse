@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -18,6 +19,9 @@ public class RestTimerReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         try {
+            SharedPreferences prefs = context.getSharedPreferences(BootReceiver.PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().remove(BootReceiver.KEY_END_AT).remove(BootReceiver.KEY_TITLE).remove(BootReceiver.KEY_BODY).apply();
+
             String title = intent != null ? intent.getStringExtra("title") : null;
             String body = intent != null ? intent.getStringExtra("body") : null;
             if (title == null || title.isEmpty()) title = "Rest complete";
@@ -41,7 +45,7 @@ public class RestTimerReceiver extends BroadcastReceiver {
                 Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                         ? new Notification.Builder(context, CHANNEL_ID)
                         : new Notification.Builder(context);
-                b.setSmallIcon(R.mipmap.ic_launcher)
+                b.setSmallIcon(R.drawable.ic_mark)
                         .setContentTitle(title)
                         .setContentText(body)
                         .setAutoCancel(true)

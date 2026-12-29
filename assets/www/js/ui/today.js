@@ -46,7 +46,7 @@
 
   App.views.today = {
     html: function () {
-      var s = App.state, t = App.suggested(), now = App.now(), W = Coach.WEEKS[Coach.blockWeek(s)], aw = s.activeWorkout, eaten = Food.total(s.food[App.day()]), aim = Food.targets(s, now), tip = Coach.advice(s, now)[0];
+      var s = App.state, t = App.suggested(), now = App.now(), W = Coach.WEEKS[Coach.blockWeek(s)], aw = s.activeWorkout, eaten = Food.total(s.food[App.day()]), aim = Food.targets(s, now), tip = Coach.advice(s, now)[0], rdy = Coach.readiness(s, now);
       var title, sub, go;
       if (aw) {
         var elapsed = now - aw.startedAt;
@@ -65,7 +65,8 @@
         '<div class="pad" style="padding-top:20px">' + App.week(Coach.schedule(s, Coach.weekStart(now), 7, now)) + '</div>' +
         (t.plan && !aw ? '<section class="block" style="padding-top:28px"><div class="split"><h2>' + W.name + '</h2><span class="dim small">Week ' + (Coach.blockWeek(s) + 1) + ' of 5</span></div><p class="dim" style="margin-bottom:16px">' + W.note + '</p>' + (t.plan.changes.length ? '<p class="small" style="margin-bottom:16px">Today: ' + esc(App.list(t.plan.changes)) + '.</p>' : '') +
           '<ul class="rows">' + t.plan.exercises.map(function (it) { var r = Coach.target(s, it), ex = MAP[it.exerciseId]; return App.liftRow(it, (App.load(ex, r.weight) || r.reps + ' sec') + '<small>' + r.tag + '</small>'); }).join('') + '</ul></section>' : '') +
-        (t.rest ? '<section class="block"><h2>Recovery</h2><p class="dim">Red muscles are still tired from your last sessions. ' + fresh() + '</p></section>' : '') +
+        '<section class="block" style="padding-top:20px"><div class="tip-card"><div class="split" style="align-items:center;margin-bottom:6px"><div><span class="dim small" style="text-transform:uppercase;letter-spacing:.05em">Estimated readiness</span><h3 style="margin:2px 0 0">' + rdy.score + ' / 100 · ' + rdy.label + '</h3></div><div style="display:flex;gap:10px"><button type="button" class="link" style="font-size:14px" data-do="readinessSheet">' + (rdy.hasCheckin ? 'Edit check-in' : 'Check in') + '</button><button type="button" class="link" style="font-size:14px;color:var(--hot)" data-do="smartCoach">Ask Coach</button></div></div><p class="dim small" style="margin:0">' + (rdy.painWarning ? '<b class="hot">' + esc(rdy.painWarning) + '</b>' : esc(rdy.disclaimer)) + '</p></div></section>' +
+        (t.rest ? '<section class="block"><h2>Estimated muscle fatigue</h2><p class="dim">Red areas reflect recent working volume and elapsed time, not a lab measurement. ' + fresh() + '</p></section>' : '') +
         (tip ? '<section class="block"><h2>' + esc(tip.title) + '</h2><p class="dim">' + esc(tip.text) + '</p>' + (tip.id === 'swap' ? '<button type="button" class="link" data-do="adviceSwap" data-arg="' + tip.from + '|' + tip.to + '">Swap it in my plan</button>' : tip.id === 'ease' ? '<button type="button" class="link" data-do="easeNow">Make this week easy</button>' : '') + '</section>' : '') +
         (dailyTip ? '<section class="block"><div class="tip-card"><div class="split" style="align-items:center;margin-bottom:6px"><span class="hot small" style="font-weight:700;letter-spacing:.04em;text-transform:uppercase">Coach tip</span><div style="display:flex;gap:14px"><button type="button" class="link" style="font-size:14px" data-do="notifyTip">Notify me</button><button type="button" class="link" style="font-size:14px" data-do="nextTip">Next</button></div></div><h3 style="margin-bottom:4px">' + esc(dailyTip[0]) + '</h3><p class="dim small" style="margin:0">' + esc(dailyTip[1]) + '</p></div></section>' : '') +
         '<section class="block"><button type="button" style="width:100%" data-do="tab" data-arg="food"><div class="split" style="margin-bottom:10px"><h2>Food</h2><span class="num">' + App.fmt(eaten.kcal) + ' <span class="dim">of ' + App.fmt(aim.kcal) + ' kcal</span></span></div><div class="meter"><i style="width:' + Math.min(100, eaten.kcal / aim.kcal * 100) + '%"></i></div><p class="dim small" style="margin-top:10px">' + (eaten.kcal ? Math.round(eaten.p) + ' of ' + aim.p + ' g protein' : 'Nothing logged yet today') + '</p></button></section>';
@@ -108,6 +109,50 @@
     adviceSwap: function (a) { a = a.split('|'); App.swapInPlan(a[0], a[1]); App.refresh(); App.toast(MAP[a[1]].name + ' is in your plan'); },
     discardAw: function () { App.confirm('Discard old session?', 'This clears the unfinished workout without saving it.', 'Discard', function () { App.state.activeWorkout = null; App.save(); App.refresh(); App.toast('Session discarded'); }); },
     nextTip: function () { App.state.lastTipIdx = ((App.state.lastTipIdx || 0) + 1) % TIPS.length; App.save(); App.refresh(); },
+
+    readinessSheet: function () {
+      var k = App.day(), cur = (App.state.readinessLogs && App.state.readinessLogs[k]) || { sleepHrs: 7, soreness: 2, fatigue: 2, stress: 2, pain: false };
+      function sc(id, label, val) {
+        return '<div style="margin-bottom:14px"><div class="split"><span class="small">' + label + '</span><b class="num small" id="v-' + id + '">' + val + ' / 5</b></div><input type="range" min="1" max="5" step="1" id="' + id + '" value="' + val + '" style="width:100%" oninput="document.getElementById(\'v-' + id + '\').textContent=this.value+\' / 5\'"></div>';
+      }
+      App.sheet('Daily readiness check-in',
+        '<p class="dim small" style="margin-bottom:14px">Optional self-report to refine your estimated readiness. Never used to diagnose injuries.</p>' +
+        '<label class="field" style="margin-bottom:14px"><span>Sleep last night (hours)</span><input class="input num" type="number" step="0.5" min="0" max="16" id="rdy-sleep" value="' + (cur.sleepHrs != null ? cur.sleepHrs : 7) + '"></label>' +
+        sc('rdy-sore', 'Muscle soreness (1 = none, 5 = severe)', cur.soreness || 2) +
+        sc('rdy-fat', 'General fatigue (1 = fresh, 5 = drained)', cur.fatigue || 2) +
+        sc('rdy-str', 'Daily stress (1 = low, 5 = high)', cur.stress || 2) +
+        '<button type="button" class="pick many' + (cur.pain ? ' on' : '') + '" id="rdy-pain" aria-pressed="' + (!!cur.pain) + '" data-do="rdyPain" style="margin:8px 0 18px"><div class="grow"><h3>Sharp joint or muscle pain today</h3><p>Shows conservative modification warning</p></div><i></i></button>' +
+        '<button type="button" class="btn" data-do="rdySave">Save check-in</button>');
+    },
+    rdyPain: function (_, b) { b.classList.toggle('on'); b.setAttribute('aria-pressed', b.classList.contains('on')); },
+    rdySave: function () {
+      var k = App.day(); App.state.readinessLogs = App.state.readinessLogs || {};
+      App.state.readinessLogs[k] = {
+        sleepHrs: App.num(document.getElementById('rdy-sleep').value, 0, 16, 7),
+        soreness: Number(document.getElementById('rdy-sore').value) || 2,
+        fatigue: Number(document.getElementById('rdy-fat').value) || 2,
+        stress: Number(document.getElementById('rdy-str').value) || 2,
+        pain: document.getElementById('rdy-pain').classList.contains('on')
+      };
+      App.save(); App.closeSheet(); App.refresh(); App.toast('Readiness check-in saved');
+    },
+    smartCoach: function (topic) {
+      var topics = [['today', 'Today'], ['volume', 'Volume'], ['progression', 'Progress'], ['nutrition', 'Nutrition'], ['program', 'Program']];
+      var active = topic || 'today';
+      var ans = Coach.askCoach(App.state, active, App.now(), Food);
+      App.sheet('Smart Coach',
+        '<div class="chips" style="margin-bottom:16px">' + topics.map(function (t) { return '<button type="button" class="chip' + (t[0] === active ? ' on' : '') + '" data-do="coachAsk" data-arg="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="tip-card">' +
+        '<h3 style="margin-bottom:6px">' + esc(ans.title) + '</h3>' +
+        '<p style="font-size:16px;margin:0 0 10px"><b>' + esc(ans.recommendation) + '</b></p>' +
+        '<p class="dim small" style="margin:0 0 6px"><b>App data:</b> ' + esc(ans.data) + '</p>' +
+        '<p class="dim small" style="margin:0 0 6px"><b>Why:</b> ' + esc(ans.reasoning) + '</p>' +
+        '<p class="dim small" style="margin:0"><b>Basis:</b> ' + esc(ans.confidence) + '</p>' +
+        '</div>' +
+        (ans.action ? '<button type="button" class="btn" style="margin-top:16px" data-do="coachAct" data-arg="' + esc(ans.action.do + (ans.action.arg ? '|' + ans.action.arg : '')) + '">' + esc(ans.action.label) + '</button>' : ''));
+    },
+    coachAsk: function (t) { App.actions.smartCoach(t); },
+    coachAct: function (a) { a = a.split('|'); App.closeSheet(); if (App.actions[a[0]]) App.actions[a[0]](a[1]); },
     notifyTip: function () {
       var tip = TIPS[(Math.floor(App.now() / 864e5) + (App.state.lastTipIdx || 0)) % TIPS.length];
       if (B && B.showNotification) { B.showNotification('IronPulse · ' + tip[0], tip[1]); App.toast('Tip sent to your notifications'); }

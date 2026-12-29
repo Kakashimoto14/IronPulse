@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  var App = root.App, Coach = root.IronPulseCoach, DB = root.IronPulseDB, Up = root.IronPulseUpdater, B = root.IronPulseBridge, esc = App.esc, page = null;
+  var App = root.App, Coach = root.IronPulseCoach, DB = root.IronPulseDB, Up = root.IronPulseUpdater, B = root.IronPulseBridge, N = DB.Native, esc = App.esc, page = null;
 
   function row(title, text, act, right) { return '<li><button type="button" class="row" style="min-height:60px" data-do="' + act + '"><div class="grow"><h3>' + title + '</h3>' + (text ? '<p>' + text + '</p>' : '') + '</div>' + (right || App.icon('chev')) + '</button></li>'; }
   function mb(n) { return Math.round(n / 104857.6) / 10 + ' MB'; }
@@ -15,10 +15,24 @@
   }
   function open() {
     page = App.open({ label: 'Settings', html: function () {
-      var s = App.state, p = s.profile, g = Coach.GOALS[Coach.normalizeProfile(p).goal];
-      return App.bar('Settings') + '<div class="scroll"><div class="pad"><ul class="rows">' + row('Change my plan', g.name + ', ' + App.plural(s.program ? s.program.days.length : p.daysPerWeek, 'day') + ' a week', 'setup') + row('You', (p.name ? esc(p.name) + ', ' : '') + p.age + ', ' + p.heightCm + ' cm, ' + App.w(p.weightKg) + ' ' + App.unit(), 'you') + '</ul>' +
-        seg('Units', 'setUnit', App.unit(), [['kg', 'Kilograms'], ['lb', 'Pounds']]) + seg('Sounds', 'setSound', s.sounds ? 'on' : 'off', [['on', 'On'], ['off', 'Off']]) + seg('Coach tips', 'setTips', s.tipsEnabled === false ? 'off' : 'on', [['on', 'On'], ['off', 'Off']]) + seg('Recovery', 'setShift', p.recoveryMode === 'shift' ? 'shift' : 'standard', [['standard', 'Normal nights'], ['shift', 'Night shifts']]) + '</div>' +
-        '<section class="block"><h2>Your data</h2><p class="dim" style="margin-bottom:8px">Everything is stored on this phone. There is no account and no tracking. If you use Android’s own backup, your Google account keeps a copy too, without body photos.</p><ul class="rows">' + row('Save a backup', 'Training, food and settings. Body photos are left out.', 'backup') + row('Restore a backup', 'Replaces what is here now', 'restore') + row('Delete everything', 'Including body photos', 'wipe') + '</ul></section>' +
+      var s = App.state, p = s.profile, g = Coach.GOALS[Coach.normalizeProfile(p).goal] || Coach.GOALS.muscle;
+      var notifStatus = N.getNotificationPermissionStatus(), exactOk = N.canScheduleExactAlarms();
+      var secW = s.coachPrefs ? s.coachPrefs.secondaryWeight : 0.5;
+      return App.bar('Settings') + '<div class="scroll"><div class="pad"><ul class="rows">' +
+        row('Change my plan', g.name + ', ' + App.plural(s.program ? s.program.days.length : p.daysPerWeek, 'day') + ' a week', 'setup') +
+        row('You', (p.name ? esc(p.name) + ', ' : '') + p.age + ', ' + p.heightCm + ' cm, ' + App.w(p.weightKg) + ' ' + App.unit(), 'you') + '</ul>' +
+        seg('Units', 'setUnit', App.unit(), [['kg', 'Kilograms'], ['lb', 'Pounds']]) +
+        seg('Sounds', 'setSound', s.sounds ? 'on' : 'off', [['on', 'On'], ['off', 'Off']]) +
+        seg('Coach tips', 'setTips', s.tipsEnabled === false ? 'off' : 'on', [['on', 'On'], ['off', 'Off']]) +
+        seg('Recovery', 'setShift', p.recoveryMode === 'shift' ? 'shift' : 'standard', [['standard', 'Normal nights'], ['shift', 'Night shifts']]) +
+        seg('Secondary set credit', 'setSecWeight', String(secW), [['0.25', '0.25×'], ['0.5', '0.5×'], ['0.75', '0.75×']]) + '</div>' +
+        (B ? '<section class="block"><h2>Notifications &amp; Timers</h2><ul class="rows">' +
+          row('Alert permission', notifStatus === 'granted' ? 'Enabled for rest alerts and tips' : 'Tap to allow Android notifications', 'askNotif') +
+          row('Exact rest alarms', exactOk ? 'Exact lock-screen timing active' : 'Using inexact fallback — tap to allow exact timing', 'askExact') + '</ul></section>' : '') +
+        '<section class="block"><h2>Your data</h2><p class="dim" style="margin-bottom:8px">Everything is stored on this phone with an automatic IndexedDB recovery mirror. Backups include a checksum; body photos stay private on this device.</p><ul class="rows">' +
+        row('Save a backup', 'Training, food, measurements, notes and settings.', 'backup') +
+        row('Restore a backup', 'Validates integrity before replacing current data', 'restore') +
+        row('Delete everything', 'Clears local storage, offline mirror and body photos', 'wipe') + '</ul></section>' +
         '<section class="block"><h2>Updates &amp; Patches</h2><div id="up">' + update() + '</div><button type="button" class="link" style="margin-top:8px" data-do="patchNotes">View full patch notes</button></section>' +
         '<section class="block"><h2>About</h2><p class="dim">IronPulse gives general training guidance for healthy people. It is not medical advice. Stop if something hurts, and ask a doctor before you start if you have a condition, an injury or are pregnant.</p><ul class="rows" style="margin-top:10px">' + row('Credits and licences', '', 'credits') + '</ul></section></div>'; },
       close: function () { page = null; } });
@@ -29,12 +43,20 @@
   Object.assign(App.actions, {
     settings: open, upCheck: function () { Up.checkForUpdates(App.state.updateRepo); }, upGet: Up.startDownload, upInstall: Up.retryInstall, upPage: Up.openReleasePage,
     setUnit: function (u) { App.state.profile.unit = u; redo(); }, setSound: function (v) { App.state.sounds = v === 'on'; redo(); }, setTips: function (v) { App.state.tipsEnabled = v === 'on'; redo(); },
+    setShift: function (v) { App.state.profile.recoveryMode = v; redo(); },
+    setSecWeight: function (v) { App.state.coachPrefs = App.state.coachPrefs || {}; App.state.coachPrefs.secondaryWeight = Number(v) || 0.5; redo(); App.toast('Indirect set credit set to ' + v + '×'); },
+    askNotif: function () { N.requestNotificationPermission(); },
+    askExact: function () { N.openExactAlarmSettings(); },
     patchNotes: function () {
       var s = Up.getStatus(), l = s.latest;
       var latestHtml = l ? '<div class="tip-card" style="margin-bottom:16px"><div class="split"><h3>' + esc(l.tag) + '</h3><span class="hot small" style="font-weight:700">' + (s.state === 'update_available' ? 'New update' : 'Installed') + '</span></div><p class="dim small" style="white-space:pre-line;margin:8px 0 12px">' + esc((l.notes || 'Bug fixes and performance improvements.').replace(/[#*`]/g, '')) + '</p>' + (s.state === 'update_available' ? '<button type="button" class="btn" data-do="upGet">Download &amp; Install' + (l.apkSize ? ' (' + mb(l.apkSize) + ')' : '') + '</button>' : '') + '</div>' : '';
-      var builtIn = '<h3>Current Build (' + esc(s.currentVersion) + ')</h3><ul class="stack dim small" style="margin-top:8px;padding-left:18px;list-style:disc"><li>Upgraded 3D figure tutor with organic eccentric/concentric curves, breathing, muscle-flex shader, and sculpted anatomy contrast.</li><li>Added interactive rep scrubber, Play/Pause, 0.25×–1× speed, Muscles toggle, and instant GPU muscle picking.</li><li>Added barbell plate calculator, set types (Warmup / Drop / Failure), persistent exercise notes, and superset pairing.</li><li>Added daily Coach Tips with Android notification support and automatic update patch-note banners.</li></ul>';
+      var builtIn = '<h3>Current Build (' + esc(s.currentVersion) + ')</h3><ul class="stack dim small" style="margin-top:8px;padding-left:18px;list-style:disc">' +
+        '<li><b>Ecorché 3D Anatomy Tutor:</b> High-contrast anatomical muscle-fiber striations with tendon blending, 3-tier Primary / Secondary / Stabilizer highlighting, studio floor grid, and full WebGL cleanup.</li>' +
+        '<li><b>Pro Coaching Engine:</b> 10 training goals, 8 splits (incl. Arnold, Bro, Torso/Limbs), 5 experience levels, 36+ sub-muscle targets, configurable fractional volume bands, Arm-Wrestling mode, and Readiness check-ins.</li>' +
+        '<li><b>Smart Coach &amp; Filipino Nutrition:</b> Data-grounded Coach Q&amp;A, expanded Filipino carinderia food database, daily meal templates, and offline grocery list.</li>' +
+        '<li><b>Reliability &amp; Security:</b> Automatic IndexedDB recovery mirror, checksummed backups, reboot-safe rest timers, and hardened WebView/APK download allowlists.</li></ul>';
       App.sheet('Updates & Patch Notes', latestHtml + builtIn + '<button type="button" class="btn alt" style="margin-top:18px" data-do="upCheck">Check GitHub Releases</button>');
-    }, setShift: function (v) { App.state.profile.recoveryMode = v; redo(); },
+    },
     you: function () {
       var p = App.state.profile, sex = p.sex; function box(id, label, v, mode) { return '<label class="field"><span>' + label + '</span><input class="input num" type="number" inputmode="' + (mode || 'decimal') + '" id="' + id + '" value="' + v + '"></label>'; }
       App.sheet('You', '<div class="stack"><label class="field"><span>First name (optional)</span><input class="input" id="yo-n" maxlength="24" value="' + esc(p.name) + '"></label><div class="grid3">' + box('yo-a', 'Age', p.age, 'numeric') + box('yo-h', 'Height, cm', p.heightCm) + box('yo-w', 'Weight, ' + App.unit(), App.w(p.weightKg)) + '</div><div class="seg" role="group" aria-label="Body type for the figure and formulas"><button type="button" data-do="yoSex" data-arg="male" class="' + (sex !== 'female' ? 'on' : '') + '">Male</button><button type="button" data-do="yoSex" data-arg="female" class="' + (sex === 'female' ? 'on' : '') + '">Female</button></div><button type="button" class="btn" data-do="yoSave">Save</button></div>');
@@ -54,8 +76,9 @@
     },
     wipe: function () {
       if (App.state.isSample) return App.actions.leaveSample();
-      App.confirm('Delete everything?', 'Your plan, sessions, food log and body photos are removed from this phone. This cannot be undone.', 'Delete everything', function () {
+      App.confirm('Delete everything?', 'Your plan, sessions, food log, offline backup mirror and body photos are removed from this phone. This cannot be undone.', 'Delete everything', function () {
         App.state.checks.forEach(function (c) { Object.keys(c.shots).forEach(function (v) { DB.Photos.remove(c.shots[v].photo); }); });
+        if (DB.clearIndexedDB) DB.clearIndexedDB();
         App.state = DB.normalizeState({}); App.save(); App.back(true); App.boot();
       });
     },
@@ -64,13 +87,14 @@
     }
   });
   function take(text) {
-    var o = null; try { o = JSON.parse(text); } catch (e) { /* handled below */ }
-    if (!o || typeof o !== 'object' || !o.profile || !Array.isArray(o.sessions)) return App.toast('That is not an IronPulse backup');
-    App.confirm('Replace what is here now?', 'The backup has ' + App.plural(o.sessions.length, 'session') + '. This phone has ' + App.plural(App.state.sessions.length, 'session') + '.', 'Replace', function () {
-      var mine = {}; App.state.checks.forEach(function (c) { mine[c.id] = 1; }); o = DB.normalizeState(o); o.onboarded = !!o.program;
-      // Photos are never in a backup, so a check only comes back if its photos are still on this phone
-      o.checks = App.state.checks.concat(o.checks.filter(function (c) { return !mine[c.id]; }).map(function (c) { return c; })).sort(function (a, b) { return a.at - b.at; });
-      App.state = o; App.back(true); App.boot(); App.save(); if (o.onboarded) App.toast('Backup restored');
+    var res = DB.parseBackup(text);
+    if (!res.ok) return App.toast(res.error);
+    var sum = res.summary, note = 'The backup has ' + App.plural(sum.sessions, 'session') + ', ' + App.plural(sum.customFoods, 'custom food') + ', and ' + App.plural(sum.measurements, 'measurement') + '. This phone has ' + App.plural(App.state.sessions.length, 'session') + '.' + (res.warning ? ' Note: ' + res.warning : '') + (sum.checks ? ' Body-check measurement dates are preserved; photos stay on their original phone.' : '');
+    App.confirm('Replace what is here now?', note, 'Replace', function () {
+      var o = res.state, mine = {}; App.state.checks.forEach(function (c) { mine[c.id] = 1; });
+      o.checks = App.state.checks.concat(o.checks.filter(function (c) { return !mine[c.id]; })).sort(function (a, b) { return a.at - b.at; });
+      App.state = o; App.back(true); App.boot(); App.save();
+      if (o.onboarded) App.toast('Restored ' + App.plural(sum.sessions, 'session') + ' cleanly');
     });
   }
 })(window);

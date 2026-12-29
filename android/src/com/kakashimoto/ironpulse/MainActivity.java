@@ -15,6 +15,7 @@ import android.webkit.ConsoleMessage;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -23,6 +24,7 @@ public class MainActivity extends Activity {
     private static final int ASK_CAMERA = 1;
     private static final int PICK_FILE = 2;
     static final int SAVE_BACKUP = 3;
+    static final int ASK_NOTIFICATIONS = 4;
 
     private WebView webView;
     private PermissionRequest cameraRequest;
@@ -53,7 +55,8 @@ public class MainActivity extends Activity {
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);
         settings.setAllowFileAccessFromFileURLs(true);
-        settings.setAllowUniversalAccessFromFileURLs(true);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setAllowContentAccess(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
@@ -66,8 +69,15 @@ public class MainActivity extends Activity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri u = request != null ? request.getUrl() : null;
+                return u == null || !u.toString().startsWith("file:///android_asset/");
+            }
+
+            @Override
+            @SuppressWarnings("deprecation")
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                return url != null && !url.startsWith("file:///android_asset/");
+                return url == null || !url.startsWith("file:///android_asset/");
             }
         });
 
@@ -120,13 +130,20 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
-        if (code != ASK_CAMERA || cameraRequest == null) return;
-        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
-            cameraRequest.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
-        } else {
-            cameraRequest.deny();
+        if (code == ASK_CAMERA && cameraRequest != null) {
+            if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+                cameraRequest.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            } else {
+                cameraRequest.deny();
+            }
+            cameraRequest = null;
+        } else if (code == ASK_NOTIFICATIONS && webView != null) {
+            boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            webView.evaluateJavascript(
+                "window.IronPulseApp && window.IronPulseApp.onNotificationPermissionResult && window.IronPulseApp.onNotificationPermissionResult(" + granted + ")",
+                null
+            );
         }
-        cameraRequest = null;
     }
 
     @Override

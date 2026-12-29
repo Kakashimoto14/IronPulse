@@ -119,18 +119,22 @@
     'varying vec4 vHeat; varying vec2 vMat; varying vec3 vBindP; uniform vec3 uCloth; uniform float uPulse; uniform vec3 uSkin; uniform float uSex;',
     'float fiberPattern(vec3 bp) {',
     '  float ax = abs(bp.x), y = bp.y, z = bp.z;',
-    '  // Anatomically oriented 3D muscle-fiber striations per region',
-    '  float pec = sin((y - ax * 0.22) * 285.0 + sin(ax * 55.0) * 0.6);',
-    '  float backV = sin((y * 0.68 + ax * 0.72) * 255.0);',
-    '  float limb = sin((ax * 0.86 + z * 0.52) * 305.0 + y * 24.0);',
-    '  float core = sin((ax * 0.88 + y * 0.35) * 265.0);',
+    '  // Multi-scale anatomical ecorche muscle-fiber bundles (pectoral fan, lat V-taper, segmented abs, deltoid pennation, longitudinal limbs)',
+    '  float pec = sin((y - ax * 0.28) * 320.0 + sin(ax * 62.0) * 0.7);',
+    '  float backV = sin((y * 0.64 + ax * 0.76) * 290.0 + sin(y * 38.0) * 0.4);',
+    '  float delt = sin((y * 0.78 - ax * 0.62 + z * 0.25) * 310.0);',
+    '  float limb = sin((ax * 0.88 + z * 0.48) * 340.0 + y * 28.0);',
+    '  float core = sin((ax * 0.92 + y * 0.26) * 280.0) * 0.75 + sin(y * 125.0) * 0.25;',
     '  float isTorso = 1.0 - smoothstep(0.17, 0.23, ax);',
     '  float isUpper = smoothstep(1.16, 1.24, y) * (1.0 - smoothstep(1.42, 1.48, y));',
+    '  float isDelt = smoothstep(0.16, 0.22, ax) * smoothstep(1.28, 1.36, y) * (1.0 - smoothstep(1.46, 1.52, y));',
     '  float isFront = smoothstep(-0.01, 0.05, z);',
     '  float torsoF = mix(backV, mix(core, pec, isUpper), isFront);',
     '  float f = mix(limb, torsoF, isTorso * smoothstep(0.88, 0.96, y));',
-    '  float f2 = sin((y * 0.45 - ax * 0.82 + z * 0.38) * 510.0) * 0.32;',
-    '  return clamp(0.5 + 0.38 * f + 0.12 * f2, 0.0, 1.0);',
+    '  f = mix(f, delt, isDelt);',
+    '  float fFine = sin((y * 0.42 - ax * 0.86 + z * 0.36) * 580.0) * 0.28;',
+    '  float groove = pow(clamp(0.5 + 0.5 * f, 0.0, 1.0), 1.35);',
+    '  return clamp(0.15 + 0.72 * groove + 0.13 * fFine, 0.0, 1.0);',
     '}',
     'void main() {',
     '  vec3 N = normalize(vN), X = normalize(uCam - vP); if (dot(N, X) < -0.25) N = -N;',
@@ -140,7 +144,7 @@
     '  float waistDip = 0.008 * smoothstep(0.04, 0.11, z) * (1.0 - smoothstep(0.03, 0.11, ax));',
     '  float shorts = smoothstep(yBot - 0.003, yBot + 0.003, y) * (1.0 - smoothstep(yTop - waistDip - 0.003, yTop - waistDip + 0.003, y)) * (1.0 - smoothstep(xMax - 0.005, xMax + 0.005, ax));',
     '  float wb = shorts * smoothstep(yTop - waistDip - 0.030, yTop - waistDip - 0.025, y);',
-    '  // Red drawstring knot + twin cords at front waistband',
+    '  // Red drawstring knot + twin cords + side-hem V-notch + subtle left-thigh pulse emblem',
     '  float cordX = min(abs(bp.x - 0.012), abs(bp.x + 0.012));',
     '  float cords = shorts * smoothstep(0.07, 0.11, z) * (1.0 - smoothstep(0.0045, 0.007, cordX)) * smoothstep(yTop - 0.095, yTop - 0.088, y) * (1.0 - smoothstep(yTop - 0.014, yTop - 0.008, y));',
     '  float knot = shorts * smoothstep(0.07, 0.11, z) * (1.0 - smoothstep(0.012, 0.017, length(vec2(bp.x, (y - (yTop - 0.020)) * 1.4))));',
@@ -153,24 +157,28 @@
     '  float bra = clamp(braBand * clamp(braBackCut, 0.0, 1.0) + braStraps, 0.0, 1.0);',
     '  float cloth = clamp(max(shorts, bra), 0.0, 1.0);',
     '  float aoRaw = clamp(vMat.x / 255.0, 0.0, 1.0);',
-    '  float ao = clamp(pow(aoRaw, 1.65) * 1.15, 0.18, 1.0);',
-    '  float valley = smoothstep(0.24, 0.88, aoRaw);',
+    '  float ao = clamp(pow(aoRaw, 1.65) * 1.18, 0.16, 1.0);',
+    '  float valley = smoothstep(0.20, 0.86, aoRaw);',
     '  float fib = fiberPattern(bp);',
     '  float headMask = smoothstep(1.46, 1.54, y) * (1.0 - smoothstep(0.11, 0.14, ax));',
-    '  float skinFib = mix(1.0, 0.93 + 0.11 * fib, (1.0 - headMask) * (1.0 - cloth));',
-    '  vec3 skinTone = uSkin * mix(0.72, 1.07, valley) * skinFib;',
+    '  // Crisp alabaster/silver-clay anatomical skin with subtle sculpted striation lines',
+    '  float skinFib = mix(1.0, 0.88 + 0.17 * fib, (1.0 - headMask) * (1.0 - cloth));',
+    '  vec3 skinTone = uSkin * vec3(1.04, 1.05, 1.08) * mix(0.66, 1.10, valley) * skinFib;',
     '  float rib = 1.0 - 0.10 * wb * sin(y * 620.0);',
-    '  vec3 clothCol = mix(uCloth * rib, vec3(0.72, 0.04, 0.03), redTrim);',
-    '  vec3 clothTone = clothCol * mix(0.62, 1.04, valley);',
+    '  vec3 clothCol = mix(uCloth * rib, vec3(0.80, 0.04, 0.03), redTrim);',
+    '  vec3 clothTone = clothCol * mix(0.58, 1.06, valley);',
     '  vec3 base = mix(skinTone, clothTone, cloth);',
-    '  float h = vHeat.a * mix(1.0, 0.55, cloth);',
-    '  // Vivid flexing anatomical muscle fibers on active / highlighted muscles',
-    '  float activeFib = mix(0.66, 1.22, fib);',
-    '  vec3 heatCol = vHeat.rgb * mix(0.58, 1.08, valley) * activeFib;',
-    '  base = mix(base, heatCol, h);',
-    '  vec3 c = shade(base, ao, mix(28.0, 18.0, cloth), mix(0.095, 0.075, cloth), N, X);',
-    '  float edge = pow(1.0 - max(dot(N, X), 0.0), 2.2);',
-    '  c += vHeat.rgb * h * ao * activeFib * (0.04 + 0.095 * uPulse + 0.06 * edge * uPulse);',
+    '  float h = vHeat.a * mix(1.0, 0.48, cloth);',
+    '  // Ecorche active muscle: vivid striated crimson belly + pale silver-white tendon/fascia insertion rim',
+    '  float tendonRim = smoothstep(0.06, 0.28, h) * (1.0 - smoothstep(0.36, 0.68, h));',
+    '  float activeFib = mix(0.50, 1.32, fib);',
+    '  vec3 bellyCol = vHeat.rgb * mix(0.52, 1.14, valley) * activeFib;',
+    '  vec3 tendonCol = vec3(0.86, 0.87, 0.90) * mix(0.75, 1.08, fib);',
+    '  vec3 heatCol = mix(bellyCol, tendonCol, tendonRim * 0.42);',
+    '  base = mix(base, heatCol, smoothstep(0.04, 0.85, h));',
+    '  vec3 c = shade(base, ao, mix(30.0, 18.0, cloth), mix(0.11, 0.075, cloth), N, X);',
+    '  float edge = pow(1.0 - max(dot(N, X), 0.0), 2.1);',
+    '  c += vHeat.rgb * h * ao * activeFib * (0.05 + 0.10 * uPulse + 0.07 * edge * uPulse);',
     '  c += cloth * uCloth * edge * 0.16 * ao;',
     '  gl_FragColor = vec4(tone(c), 1.0);',
     '}'].join('\n');
@@ -178,7 +186,7 @@
     'uniform vec3 uColor; uniform vec2 uSurf; uniform float uFloor; uniform vec3 uFloorCol; varying vec3 vO;',
     'void main() {',
     '  vec3 N = normalize(vN), X = normalize(uCam - vP);',
-    '  if (uFloor > 0.5) { float r = length(vP.xz); float s = shadow(); float glow = exp(-r * r * 0.55); float a = max(glow * 0.55, (1.0 - s) * 0.75) * smoothstep(2.9, 1.2, r); vec3 c = uFloorCol * glow * mix(0.12, 1.0, s); gl_FragColor = vec4(c * a, a); return; }',
+    '  if (uFloor > 0.5) { float r = length(vP.xz); float s = shadow(); float glow = exp(-r * r * 0.52); vec2 g = abs(fract(vP.xz * 2.0 - 0.5) - 0.5); float grid = (1.0 - smoothstep(0.012, 0.028, min(g.x, g.y))) * exp(-r * r * 0.42) * 0.24; float a = max(max(glow * 0.55, grid), (1.0 - s) * 0.75) * smoothstep(2.9, 1.2, r); vec3 c = (uFloorCol * glow + vec3(0.24, 0.25, 0.29) * grid) * mix(0.14, 1.0, s); gl_FragColor = vec4(c * a, a); return; }',
     '  if (dot(N, X) < 0.0) N = -N;',
     '  gl_FragColor = vec4(tone(shade(uColor, 0.9, uSurf.x, uSurf.y, N, X)), 1.0);',
     '}'].join('\n');
@@ -525,7 +533,23 @@
       },
       reframe: function () { curMove = curMove ? '\u0000' : ''; },
       isLost: function () { return lost; },
-      stop: function () { dead = true; root.cancelAnimationFrame(raf); if (io) io.disconnect(); L.forEach(function (l) { l[0].removeEventListener(l[1], l[2]); }); var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
+      stop: function () {
+        dead = true; root.cancelAnimationFrame(raf); if (io) io.disconnect();
+        L.forEach(function (l) { l[0].removeEventListener(l[1], l[2]); });
+        try {
+          if (heatBuf) gl.deleteBuffer(heatBuf);
+          if (tex) gl.deleteTexture(tex);
+          if (fb) gl.deleteFramebuffer(fb);
+          if (rb) gl.deleteRenderbuffer(rb);
+          Object.keys(shapes).forEach(function (k) { var s = shapes[k]; gl.deleteBuffer(s.pos); gl.deleteBuffer(s.nor); gl.deleteBuffer(s.idx); });
+          Object.keys(models).forEach(function (k) {
+            var m = models[k]; gl.deleteBuffer(m.bone); gl.deleteBuffer(m.weight); gl.deleteBuffer(m.mat); gl.deleteBuffer(m.idx);
+            Object.keys(m.hands).forEach(function (hk) { gl.deleteBuffer(m.hands[hk].pos); gl.deleteBuffer(m.hands[hk].nor); });
+          });
+          Object.keys(P).forEach(function (k) { if (P[k] && P[k].p) gl.deleteProgram(P[k].p); });
+        } catch (ignored) {}
+        var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext();
+      }
     };
   }
 
@@ -534,12 +558,15 @@
     var h = {};
     if (!ex) return h;
     if (bad) {
-      (ex.secondary || []).forEach(function (m) { h[m] = [215, 118, 16, 0.55]; });
-      (ex.primary || []).forEach(function (m) { h[m] = [235, 92, 12, 0.96]; });
+      (ex.stabilizers || []).forEach(function (m) { h[m] = [168, 118, 48, 0.34]; });
+      (ex.secondary || []).forEach(function (m) { h[m] = [225, 126, 22, 0.58]; });
+      (ex.primary || []).forEach(function (m) { h[m] = [242, 92, 14, 0.98]; });
       return h;
     }
-    (ex.secondary || []).forEach(function (m) { h[m] = [150, 26, 18, 0.5]; });
-    (ex.primary || []).forEach(function (m) { h[m] = [172, 5, 3, 0.96]; });
+    // 3-tier educational involvement categories: Stabilizer (steel-blue), Secondary (warm amber), Primary (ecorche crimson)
+    (ex.stabilizers || []).forEach(function (m) { h[m] = [78, 138, 204, 0.36]; });
+    (ex.secondary || []).forEach(function (m) { h[m] = [226, 128, 42, 0.62]; });
+    (ex.primary || []).forEach(function (m) { h[m] = [218, 34, 22, 0.98]; });
     return h;
   }
 

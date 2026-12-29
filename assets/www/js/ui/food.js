@@ -13,7 +13,7 @@
       function macro(n, v, goal) { return '<div><b class="num" style="white-space:nowrap">' + Math.round(v) + '<span class="dim small" style="font-weight:400;font-stretch:100%"> / ' + goal + ' g</span></b><div class="meter"><i style="width:' + Math.min(100, v / goal * 100) + '%"></i></div><span class="dim small">' + n + '</span></div>'; }
       return '<div class="head" style="align-items:center"><button type="button" class="icon" style="margin:0 0 0 -12px" data-do="foodDay" data-arg="-1" aria-label="Day before">' + App.icon('back') + '</button><button type="button" style="font-weight:650;min-height:48px" data-do="foodDay" data-arg="0">' + (today ? 'Today' : App.date(k, { weekday: 'long', month: 'short', day: 'numeric' })) + '</button><button type="button" class="icon" style="margin:0 -12px 0 0;transform:scaleX(-1);' + (today ? 'visibility:hidden' : '') + '" data-do="foodDay" data-arg="1" aria-label="Day after">' + App.icon('back') + '</button></div>' +
         '<div class="pad" style="padding-top:14px"><div class="wide big num">' + App.fmt(Math.abs(left)) + ' <small>kcal ' + (left >= 0 ? 'left' : 'over') + '</small></div><div class="meter" style="margin:16px 0 10px"><i style="width:' + Math.min(100, e.kcal / t.kcal * 100) + '%"></i></div><p class="dim small">' + App.fmt(e.kcal) + ' of ' + App.fmt(t.kcal) + ' eaten.' + (left < 0 ? ' One day over changes nothing. The week is what counts.' : '') + ' <button type="button" class="link" style="padding:4px 0" data-do="foodGoal">Change target</button></p><div class="macros" style="margin-top:18px">' + macro('Protein', e.p, t.p) + macro('Carbs', e.c, t.c) + macro('Fat', e.f, t.f) + '</div>' +
-        '<div class="btns" style="margin-top:26px"><button type="button" class="btn" data-do="addFood">' + App.icon('plus') + 'Add food</button></div></div>' +
+        '<div class="btns" style="margin-top:26px"><button type="button" class="btn" style="flex:2" data-do="addFood">' + App.icon('plus') + 'Add food</button><button type="button" class="btn alt" data-do="mealTemplates">Meal plans</button><button type="button" class="btn alt" data-do="grocerySheet">Grocery</button></div></div>' +
         F.MEALS.map(function (m, i) { var l = items(k).map(function (x, n) { return [x, n]; }).filter(function (x) { return x[0].meal === i; }), s = F.total(l.map(function (x) { return x[0]; }));
           return '<section class="block" style="padding-top:30px"><div class="split" style="align-items:center"><h2>' + m + '</h2><div style="display:flex;align-items:center;gap:8px">' + (l.length ? '<span class="dim num">' + App.fmt(s.kcal) + ' kcal</span>' : '') + '<button type="button" class="icon" style="margin:0 -12px 0 0" data-do="addFood" data-arg="' + i + '" aria-label="Add to ' + m.toLowerCase() + '">' + App.icon('plus') + '</button></div></div>' + (l.length ? '<ul class="rows">' + l.map(function (x) { return '<li><button type="button" class="row" style="min-height:56px" data-do="editFood" data-arg="' + x[1] + '"><div class="grow"><h3>' + esc(x[0].name) + '</h3><p>' + (x[0].grams ? App.fmt(x[0].grams) + ' g, ' : '') + Math.round(x[0].p) + ' g protein' + (x[0].est ? ', estimate' : '') + '</p></div><div class="val">' + App.fmt(x[0].kcal) + '</div></button></li>'; }).join('') + '</ul>' : '') + '</section>'; }).join('') +
         (ideas.length ? '<section class="block"><h2>' + Math.round(t.p - e.p) + ' g of protein to go</h2><ul class="rows">' + ideas.map(function (o) { return '<li><button type="button" class="row" style="min-height:56px" data-do="food" data-arg="' + o.f.id + '"><div class="grow"><h3>' + esc(o.f.name) + '</h3><p>' + esc(o.por.label) + '</p></div><div class="val">' + Math.round(o.n.p) + ' g<small>' + o.n.kcal + ' kcal</small></div></button></li>'; }).join('') + '</ul></section>' : '') +
@@ -93,6 +93,32 @@
     fDel: function (i) { var l = items(), x = l.splice(Number(i), 1)[0]; App.save(); App.closeSheet(); App.refresh(); App.toast(x.name + ' deleted', function () { l.splice(Number(i), 0, x); App.save(); App.refresh(); }); },
     fForget: function (id) { App.state.myFoods = App.state.myFoods.filter(function (f) { return f.id !== id; }); App.save(); App.closeSheet(); results(document.getElementById('food-q').value); },
     water: function (n) { var h = App.state.hydration; if (h.date !== App.day()) { h.date = App.day(); h.waterCups = 0; } h.waterCups = Math.max(0, h.waterCups + Number(n)); App.save(); App.refresh(); },
+    mealTemplates: function () {
+      App.sheet('Filipino meal templates', '<p class="dim small" style="margin-bottom:14px">Practical carinderia &amp; home meal plans. Values for cooked dishes are recipe estimates, not lab-verified.</p>' +
+        F.MEAL_TEMPLATES.map(function (t) {
+          var plan = F.buildTemplatePlan(t.id);
+          return '<div class="tip-card" style="margin-bottom:12px"><div class="split"><h3>' + esc(t.name) + '</h3><span class="num small">' + App.fmt(plan.totals.kcal) + ' kcal · ' + Math.round(plan.totals.p) + 'g P</span></div><p class="dim small" style="margin:6px 0 12px">' + esc(t.note) + '</p><button type="button" class="btn alt" data-do="applyMealTpl" data-arg="' + t.id + '">Load into ' + (dayKey() === App.day() ? 'today' : App.date(dayKey())) + ' &amp; grocery list</button></div>';
+        }).join(''));
+    },
+    applyMealTpl: function (id) {
+      var plan = F.buildTemplatePlan(id), k = dayKey();
+      App.state.food[k] = (App.state.food[k] || []).concat(plan.entries);
+      App.state.groceryList = plan.grocery;
+      App.state.mealPlan = id;
+      App.save(); App.closeSheet(); App.refresh();
+      App.toast(plan.template.name + ' added (' + plan.entries.length + ' items) & grocery list updated');
+    },
+    grocerySheet: function () {
+      var list = App.state.groceryList || [];
+      App.sheet('Grocery list', list.length
+        ? '<ul class="rows">' + list.map(function (it, i) { return '<li><button type="button" class="pick many' + (it.done ? ' on' : '') + '" data-do="toggleGrocery" data-arg="' + i + '"><div class="grow"><h3>' + esc(it.name) + '</h3><p>' + esc(it.qty) + '</p></div><i></i></button></li>'; }).join('') + '</ul><button type="button" class="link" style="margin-top:12px" data-do="clearGrocery">Clear list</button>'
+        : '<p class="lede">No grocery items yet. Pick a Filipino meal template to auto-build your shopping list.</p><button type="button" class="btn" style="margin-top:16px" data-do="mealTemplates">Browse meal templates</button>');
+    },
+    toggleGrocery: function (i) {
+      i = Number(i); var list = App.state.groceryList || [];
+      if (list[i]) { list[i].done = !list[i].done; App.save(); App.actions.grocerySheet(); }
+    },
+    clearGrocery: function () { App.state.groceryList = []; App.save(); App.closeSheet(); App.toast('Grocery list cleared'); },
     foodGoal: goalSheet, aim: function (k) { App.state.foodPrefs.aim = k; App.save(); goalSheet(); }, life: function (k) { App.state.foodPrefs.lifestyle = k; App.save(); goalSheet(); }
   });
 })(window);

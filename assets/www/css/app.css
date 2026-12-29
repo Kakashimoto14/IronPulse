@@ -206,3 +206,12 @@ textarea.input { padding: 12px 14px; min-height: 96px; }
 
 .t-btn.warn { background: #e86b14; color: #000; border-color: #e86b14; }
 .bad-banner { margin: 10px 20px 0; padding: 12px 14px; border-radius: 14px; background: rgba(232,107,20,.14); border: 1px solid rgba(232,107,20,.45); font-size: 14px; line-height: 1.45; color: var(--ink); }
+
+/* v3.5.0 additions: 3-tier muscle legend & conservative safety banners */
+.legend-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 0 4px; font-size: 13px; color: var(--dim); }
+.legend-row span { display: inline-flex; align-items: center; gap: 6px; }
+.dot-pri, .dot-sec, .dot-stab { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dot-pri { background: #da2216; }
+.dot-sec { background: #e2802a; }
+.dot-stab { background: #4e8acc; }
+.warn-box { background: rgba(218, 34, 22, 0.12); border: 1px solid rgba(218, 34, 22, 0.35); border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.45; color: var(--ink); }

@@ -1,9 +1,9 @@
 {
-  "version": "3.4.0",
-  "versionCode": 30400,
-  "tag": "v3.2.0",
+  "version": "3.5.0",
+  "versionCode": 30500,
+  "tag": "v3.5.0",
   "repo": "Kakashimoto14/IronPulse",
-  "releaseNotes": "v3.2.0 Studio Porcelain Mannequin Edition: Photorealistic Dual-View HD Studio Explorer (Male & Female Front + Back matte porcelain figures with interactive muscle tap & recovery glow), Bare-Hand Open-Finger & Bare-Foot 3D WebGL Porcelain Meshes (27.7k tris Male / 21.7k tris Female), Charcoal Training Shorts with Per-Pixel Red Drawstring & Female Racerback Sports Bra, Dark Studio Perspective Floor Grid, and Official IRONPULSE Red Pulse-Wave Header Branding.",
   "releaseDate": "2026-12-29",
-  "notes": "Reference-sheet male & female 3D character overhaul (charcoal athletic shorts with red drawstring, female racerback sports bra, natural curled human hands, seam-free studio AO, procedural 3D muscle-fiber striations), instant single-tap muscle picking fix, dramatic Good vs. Bad Form 3D animations (16 lifts), and responsive tutor bar."
+  "releaseNotes": "v3.5.0 Pro Bodybuilding, Ecorché 3D Anatomy & Reliability Edition: IndexedDB automatic recovery & checksum backups, hardened WebView/Android notifications with reboot timer restoration, evidence-informed coaching engine (10 goals, 8 splits, 5 experience levels, 36+ anatomical muscle targets, fractional volume bands, multi-set overload, Arm-Wrestling mode, Readiness check-ins, Smart Coach Q&A), Ecorché striated 3D muscle-fiber shader with 3-tier Primary/Secondary/Stabilizer highlighting & perspective studio floor, expanded Filipino food database with meal templates & grocery list.",
+  "notes": "IndexedDB auto-recovery & checksum backups, Android notification/reboot timer hardening, 36+ muscle targets & fractional volume bands, Arm-Wrestling specialization, Readiness check-ins, Ecorché striated 3D muscle shader (Primary/Secondary/Stabilizer) + studio floor grid, Filipino meal planner & grocery list, and data-grounded Smart Coach Q&A."
 }

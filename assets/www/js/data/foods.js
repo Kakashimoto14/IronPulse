@@ -210,7 +210,27 @@
 ["dprotein_shake_with_milk","Protein shake with milk","whey",11,[95,11.8,3.1,5,0.4],[["1 shake",276]],1],
 ["dchicken_salad","Chicken salad","",11,[107,12.1,5.6,2,0.6],[["1 bowl",324]],1],
 ["dcarbonara_cream_sauce","Carbonara, cream sauce","pasta",11,[219,7.8,11,21.8,1.2],[["1 plate",295]],1],
-["dovernight_oats","Overnight oats","",11,[137,5.1,3.2,23.1,2.5],[["1 jar",270]],1]
+["dovernight_oats","Overnight oats","",11,[137,5.1,3.2,23.1,2.5],[["1 jar",270]],1],
+["dchicken_inasal", "Chicken inasal, leg quarter", "filipino grilled chicken bacolod", 11, [198, 26.5, 9.2, 2.2, 0.1], [["1 quarter", 210], ["100 g", 100]], 1],
+["dtapsilog", "Tapsilog (beef tapa, garlic rice, egg)", "filipino breakfast silog", 11, [186, 11.4, 7.6, 18.0, 0.4], [["1 plate", 360]], 1],
+["ddaing_na_bangus", "Daing na bangus (marinated milkfish)", "filipino fish fried", 11, [224, 21.8, 14.2, 2.0, 0.0], [["1 half fish", 150], ["100 g", 100]], 1],
+["dtortang_talong", "Tortang talong (eggplant omelette)", "filipino carinderia gulay egg", 11, [142, 7.2, 9.8, 6.2, 1.8], [["1 piece", 165]], 1],
+["dtokwat_baboy", "Tokwa't baboy (tofu and pork)", "filipino carinderia protein", 11, [195, 14.5, 13.4, 4.1, 0.6], [["1 serving", 180]], 1],
+["dmonggo_guisado", "Ginisang monggo (mung bean stew)", "filipino carinderia gulay legumes", 11, [118, 7.6, 3.6, 13.8, 3.8], [["1 bowl", 240]], 1],
+["dginataang_kalabasa", "Ginataang kalabasa at sitaw", "filipino squash string beans coconut", 11, [126, 3.8, 8.2, 9.4, 2.4], [["1 serving", 210]], 1],
+["dchicken_sisig", "Chicken sisig", "filipino sizzling protein", 11, [206, 20.4, 12.2, 3.6, 0.3], [["1 serving", 180]], 1],
+["dpork_menudo", "Pork menudo", "filipino carinderia stew", 11, [182, 13.8, 10.6, 7.8, 1.1], [["1 serving", 220]], 1],
+["dbeef_kaldereta", "Beef kaldereta", "filipino carinderia stew", 11, [194, 15.6, 11.4, 7.2, 1.0], [["1 serving", 220]], 1],
+["dpancit_bihon", "Pancit bihon guisado", "filipino noodles", 11, [156, 6.8, 4.4, 22.4, 1.2], [["1 plate", 250]], 1],
+["dcentury_tuna_water", "Canned tuna flakes in water, drained", "filipino budget protein century tuna", 3, [116, 25.5, 1.0, 0.0, 0.0], [["1 small can drained", 110], ["100 g", 100]], 0],
+["dsardines_tomato", "Sardines in tomato sauce, canned", "filipino budget protein sardinas", 3, [158, 18.2, 8.4, 2.4, 0.4], [["1 small can", 155], ["100 g", 100]], 0],
+["dboiled_saba", "Saging na saba, boiled", "filipino banana merienda preworkout", 6, [122, 1.2, 0.4, 28.4, 2.8], [["1 piece", 95], ["2 pieces", 190]], 0],
+["dboiled_kamote", "Kamote (sweet potato), boiled", "filipino carbs budget", 5, [86, 1.6, 0.1, 20.1, 3.0], [["1 medium", 150], ["100 g", 100]], 0],
+["dtaho_warm", "Taho (silken tofu with arnibal)", "filipino soy snack morning", 11, [98, 4.8, 1.8, 15.6, 0.5], [["1 regular cup", 220]], 1],
+["dtokwa_firm", "Tokwa (firm tofu), plain", "filipino budget protein plant", 4, [144, 15.8, 8.2, 2.2, 1.2], [["1 block", 120], ["100 g", 100]], 0],
+["dpork_liempo_grilled", "Inihaw na liempo (grilled pork belly)", "filipino ihaw", 11, [318, 19.5, 25.8, 2.0, 0.0], [["1 serving", 150]], 1],
+["dboiled_peanuts_ph", "Nilagang mani (boiled peanuts)", "filipino snack protein", 4, [318, 13.5, 22.0, 21.3, 8.8], [["1 small cup", 65], ["100 g", 100]], 0],
+["dsinigang_na_hipon", "Sinigang na hipon (shrimp sour soup)", "filipino soup protein low calorie", 11, [68, 9.2, 1.2, 5.0, 0.9], [["1 bowl", 320]], 1]
 ] };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.IronPulseFoods = api;

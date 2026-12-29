@@ -1,5 +1,6 @@
 package com.kakashimoto.ironpulse;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.Notification;
@@ -10,6 +11,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
@@ -37,6 +39,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.security.MessageDigest;
+import java.util.Locale;
 
 public class IronPulseBridge {
     private final Activity activity;
@@ -80,9 +83,47 @@ public class IronPulseBridge {
         return Base64.encodeToString(data, Base64.NO_WRAP);
     }
 
-    private HttpURLConnection openFollowingRedirects(String urlStr, String acceptHeader) throws Exception {
+    private static boolean isValidRepoSlug(String repo) {
+        return repo != null && repo.matches("^[A-Za-z0-9_.-]{1,64}/[A-Za-z0-9_.-]{1,100}$");
+    }
+
+    private static boolean isSafeHttpUrl(String urlStr) {
+        if (urlStr == null) return false;
+        try {
+            URL u = new URL(urlStr);
+            String proto = u.getProtocol().toLowerCase(Locale.US);
+            return "https".equals(proto) || "http".equals(proto);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static boolean isTrustedGitHubUrl(String urlStr) {
+        if (urlStr == null) return false;
+        try {
+            URL u = new URL(urlStr);
+            if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
+            String host = u.getHost().toLowerCase(Locale.US);
+            return "github.com".equals(host)
+                    || "api.github.com".equals(host)
+                    || "raw.githubusercontent.com".equals(host)
+                    || "objects.githubusercontent.com".equals(host)
+                    || "release-assets.githubusercontent.com".equals(host)
+                    || host.endsWith(".githubusercontent.com");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private HttpURLConnection openFollowingRedirects(String urlStr, String acceptHeader, boolean githubOnly) throws Exception {
         String current = urlStr;
         for (int hop = 0; hop < 6; hop++) {
+            if (githubOnly && !isTrustedGitHubUrl(current)) {
+                throw new SecurityException("Blocked untrusted download host");
+            }
+            if (!isSafeHttpUrl(current)) {
+                throw new SecurityException("Blocked unsafe URL scheme");
+            }
             HttpURLConnection conn = (HttpURLConnection) new URL(current).openConnection();
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(15000);
@@ -162,7 +203,6 @@ public class IronPulseBridge {
 
     private String pendingBackup;
 
-    // The person picks where the file goes: this phone, a card or a cloud folder of theirs
     @JavascriptInterface
     public void saveBackup(final String json, final String fileName) {
         activity.runOnUiThread(() -> {
@@ -262,6 +302,10 @@ public class IronPulseBridge {
 
     @JavascriptInterface
     public void openExternalUrl(final String url) {
+        if (!isSafeHttpUrl(url)) {
+            activity.runOnUiThread(() -> Toast.makeText(activity, "Blocked unsafe URL", Toast.LENGTH_SHORT).show());
+            return;
+        }
         activity.runOnUiThread(() -> {
             try {
                 Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
@@ -278,12 +322,16 @@ public class IronPulseBridge {
         final String repo = (repoInput == null || repoInput.trim().isEmpty())
                 ? BuildConfig.GITHUB_REPO
                 : repoInput.trim();
+        if (!isValidRepoSlug(repo)) {
+            evalJs("window.IronPulseUpdater && window.IronPulseUpdater.onReleaseCheckError('" + toB64("Invalid repository name") + "')");
+            return;
+        }
 
         new Thread(() -> {
             HttpURLConnection conn = null;
             try {
                 String apiUrl = "https://api.github.com/repos/" + repo + "/releases/latest";
-                conn = openFollowingRedirects(apiUrl, "application/vnd.github+json");
+                conn = openFollowingRedirects(apiUrl, "application/vnd.github+json", true);
                 int status = conn.getResponseCode();
                 InputStream stream = (status >= 200 && status < 300) ? conn.getInputStream() : conn.getErrorStream();
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -319,12 +367,16 @@ public class IronPulseBridge {
     @JavascriptInterface
     public void downloadAndInstallApk(final String downloadUrl) {
         if (isDownloading) return;
+        if (!isTrustedGitHubUrl(downloadUrl)) {
+            evalJs("window.IronPulseUpdater && window.IronPulseUpdater.onDownloadError('" + toB64("Untrusted APK download URL") + "')");
+            return;
+        }
         isDownloading = true;
 
         new Thread(() -> {
             HttpURLConnection conn = null;
             try {
-                conn = openFollowingRedirects(downloadUrl, "application/octet-stream");
+                conn = openFollowingRedirects(downloadUrl, "application/octet-stream", true);
                 int status = conn.getResponseCode();
                 if (status < 200 || status >= 300) {
                     throw new Exception("Download failed (HTTP " + status + ")");
@@ -405,7 +457,6 @@ public class IronPulseBridge {
         });
     }
 
-
     @JavascriptInterface
     public void updateWidget(
             final String dayTitle,
@@ -423,7 +474,6 @@ public class IronPulseBridge {
             } catch (Exception ignored) {}
         });
     }
-
 
     @JavascriptInterface
     public String getSigningSha256() {
@@ -457,10 +507,11 @@ public class IronPulseBridge {
 
     @JavascriptInterface
     public void fetchReleaseVersionMeta(final String metaUrl) {
+        if (!isTrustedGitHubUrl(metaUrl)) return;
         new Thread(() -> {
             HttpURLConnection conn = null;
             try {
-                conn = openFollowingRedirects(metaUrl, "application/json");
+                conn = openFollowingRedirects(metaUrl, "application/json", true);
                 int status = conn.getResponseCode();
                 if (status >= 200 && status < 300) {
                     InputStream stream = conn.getInputStream();
@@ -481,6 +532,44 @@ public class IronPulseBridge {
         }).start();
     }
 
+    @JavascriptInterface
+    public String getNotificationPermissionStatus() {
+        if (Build.VERSION.SDK_INT < 33) return "granted";
+        return activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                ? "granted" : "denied";
+    }
+
+    @JavascriptInterface
+    public void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33) return;
+        activity.runOnUiThread(() -> {
+            if (activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, MainActivity.ASK_NOTIFICATIONS);
+            }
+        });
+    }
+
+    @JavascriptInterface
+    public boolean canScheduleExactAlarms() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true;
+        AlarmManager am = (AlarmManager) activity.getSystemService(Context.ALARM_SERVICE);
+        return am != null && am.canScheduleExactAlarms();
+    }
+
+    @JavascriptInterface
+    public void openExactAlarmSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
+        activity.runOnUiThread(() -> {
+            try {
+                Intent i = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + activity.getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                activity.startActivity(i);
+            } catch (Exception e) {
+                Toast.makeText(activity, "Open Android App Settings to allow exact alarms", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
     public void release() {
         if (toneGen != null) {
             try {
@@ -494,6 +583,10 @@ public class IronPulseBridge {
     public void showNotification(final String title, final String body) {
         activity.runOnUiThread(() -> {
             try {
+                if (Build.VERSION.SDK_INT >= 33 && activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    activity.requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, MainActivity.ASK_NOTIFICATIONS);
+                    return;
+                }
                 NotificationManager nm = (NotificationManager) activity.getSystemService(Context.NOTIFICATION_SERVICE);
                 if (nm == null) return;
                 String chId = "ironpulse_tips";
@@ -519,27 +612,45 @@ public class IronPulseBridge {
         });
     }
 
-
     @JavascriptInterface
-    public void scheduleRestAlarm(final long delayMs, final String title, final String body) {
-        if (delayMs <= 0) { cancelRestAlarm(); return; }
+    public String scheduleRestAlarm(final long delayMs, final String title, final String body) {
+        if (delayMs <= 0) {
+            cancelRestAlarm();
+            return "cancelled";
+        }
+        final long triggerAt = System.currentTimeMillis() + delayMs;
+        final String safeTitle = title != null ? title : "Rest complete";
+        final String safeBody = body != null ? body : "Time for your next set.";
+        SharedPreferences prefs = activity.getSharedPreferences(BootReceiver.PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit()
+                .putLong(BootReceiver.KEY_END_AT, triggerAt)
+                .putString(BootReceiver.KEY_TITLE, safeTitle)
+                .putString(BootReceiver.KEY_BODY, safeBody)
+                .apply();
+
+        final boolean exactAllowed = canScheduleExactAlarms();
         activity.runOnUiThread(() -> {
             try {
                 AlarmManager am = (AlarmManager) activity.getSystemService(Context.ALARM_SERVICE);
                 if (am == null) return;
                 Intent intent = new Intent(activity, RestTimerReceiver.class);
-                intent.putExtra("title", title != null ? title : "Rest complete");
-                intent.putExtra("body", body != null ? body : "Time for your next set.");
+                intent.putExtra("title", safeTitle);
+                intent.putExtra("body", safeBody);
                 int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                         ? PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
                         : PendingIntent.FLAG_UPDATE_CURRENT;
                 PendingIntent pi = PendingIntent.getBroadcast(activity, RestTimerReceiver.NOTIF_ID, intent, flags);
-                long triggerAt = System.currentTimeMillis() + delayMs;
                 try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                    if (exactAllowed) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                        } else {
+                            am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                        }
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
                     } else {
-                        am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
+                        am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
                     }
                 } catch (SecurityException se) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -550,10 +661,13 @@ public class IronPulseBridge {
                 }
             } catch (Exception ignored) {}
         });
+        return exactAllowed ? "exact" : "inexact";
     }
 
     @JavascriptInterface
     public void cancelRestAlarm() {
+        SharedPreferences prefs = activity.getSharedPreferences(BootReceiver.PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().remove(BootReceiver.KEY_END_AT).remove(BootReceiver.KEY_TITLE).remove(BootReceiver.KEY_BODY).apply();
         activity.runOnUiThread(() -> {
             try {
                 AlarmManager am = (AlarmManager) activity.getSystemService(Context.ALARM_SERVICE);
