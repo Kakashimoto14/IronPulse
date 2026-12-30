@@ -6,7 +6,7 @@
   var IDB_NAME = 'IronPulseOfflineDB';
   var IDB_STORE = 'snapshots';
   var SCHEMA_VERSION = 5;
-  var APP_VERSION = '3.5.3';
+  var APP_VERSION = '3.5.5';
 
   var DEFAULT_STATE = {
     schemaVersion: SCHEMA_VERSION,

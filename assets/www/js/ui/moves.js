@@ -84,13 +84,13 @@
           if (!pts.length) { lblSvg.innerHTML = ''; return; }
           pts = pts.slice(0, 4);
           pts.sort(function (a, b) { return a.y - b.y; });
-          var topY = 18, step = 27, maxY = Math.max(120, h - 135), svg = '';
+          var topY = 24, step = 27, maxY = Math.max(120, h - 135), svg = '';
           pts.forEach(function (pt, idx) {
             var ty = Math.min(maxY, topY + idx * step);
             var lx = 12, dotCol = pt.tier === 'pri' ? '#ff3b30' : '#ff9f0a';
             var pw = Math.max(76, Math.round(pt.name.length * 6.3 + 24));
             var rx = lx + pw;
-            svg += '<path d="M' + rx + ' ' + ty.toFixed(1) + ' L' + (rx + 10) + ' ' + ty.toFixed(1) + ' L' + pt.x.toFixed(1) + ' ' + pt.y.toFixed(1) + '" fill="none" stroke="rgba(17,21,29,0.78)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>';
+            svg += '<path d="M' + rx + ' ' + ty.toFixed(1) + ' L' + (rx + 10) + ' ' + ty.toFixed(1) + ' L' + pt.x.toFixed(1) + ' ' + pt.y.toFixed(1) + '" fill="none" stroke="rgba(241,245,249,0.74)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>';
             svg += '<circle cx="' + pt.x.toFixed(1) + '" cy="' + pt.y.toFixed(1) + '" r="3.6" fill="' + dotCol + '" stroke="#ffffff" stroke-width="1.4"/>';
             svg += '<rect x="' + lx + '" y="' + (ty - 11).toFixed(1) + '" rx="6" width="' + pw + '" height="22" fill="rgba(14,17,23,0.92)" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>';
             svg += '<circle cx="' + (lx + 9) + '" cy="' + ty.toFixed(1) + '" r="3.2" fill="' + dotCol + '" stroke="none"/>';

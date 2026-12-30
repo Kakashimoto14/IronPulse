@@ -1,8 +1,8 @@
 (function (root) {
   'use strict';
 
-  var FALLBACK_VERSION = '3.5.3';
-  var FALLBACK_CODE = 30503;
+  var FALLBACK_VERSION = '3.5.5';
+  var FALLBACK_CODE = 30505;
   var FALLBACK_REPO = 'Kakashimoto14/IronPulse';
 
   var listeners = [];
