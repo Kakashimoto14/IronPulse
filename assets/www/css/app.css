@@ -3,8 +3,8 @@
 @font-face { font-family: Archivo; src: url(../fonts/archivo-latin-ext.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1EFF; }
 
 :root {
-  --bg: #000; --lift: #121211; --lift2: #1c1b1a; --line: #292725; --ink: #f3f1ec; --dim: #a8a49d; --faint: #84807a;
-  --red: #de1a10; --hot: #ff4a3d; --pad: 20px; --r: 6px; --out: cubic-bezier(.2, .8, .2, 1);
+  --bg: #07080a; --lift: #111318; --lift2: #191d24; --card: #14171d; --line: rgba(255,255,255,.09); --ink: #f5f6f8; --dim: #9aa1ad; --faint: #6c7380;
+  --red: #e52018; --hot: #ff453a; --pad: 20px; --r: 12px; --out: cubic-bezier(.2, .8, .2, 1);
   --top: env(safe-area-inset-top, 0px); --bot: env(safe-area-inset-bottom, 0px); --dock: 64px;
   color-scheme: dark;
 }
@@ -107,12 +107,14 @@ textarea.input { padding: 12px 14px; min-height: 96px; }
 .stage .over { position: absolute; left: var(--pad); right: var(--pad); bottom: 0; pointer-events: none; } .stage .over > * { pointer-events: auto; }
 .stage::after { content: ''; position: absolute; inset: auto 0 0; height: 34%; background: linear-gradient(transparent, #000 92%); pointer-events: none; }
 .stage .over { z-index: 1; }
-.stage .tools { position: absolute; z-index: 2; right: 12px; top: 12px; display: flex; flex-direction: column; gap: 8px; }
-.stage .tools button { min-width: 48px; height: 44px; padding: 0 12px; border-radius: 99px; background: rgba(28, 27, 26, .8); font-size: 14px; font-weight: 600; text-align: center; } .stage .tools button.on { background: var(--ink); color: #000; }
+.stage .tools { position: absolute; z-index: 2; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.stage .tools button { min-width: 52px; height: 32px; padding: 0 10px; border-radius: 99px; background: rgba(15, 18, 24, .76); border: 1px solid rgba(255, 255, 255, .14); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); color: #f5f6f8; font-size: 12px; font-weight: 650; letter-spacing: .01em; text-align: center; transition: background .15s, transform .12s; }
+.stage .tools button:active { transform: scale(.95); }
+.stage .tools button.on { background: var(--red); border-color: rgba(255, 255, 255, .24); color: #fff; }
 .nogl { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); padding: 40px; text-align: center; }
 
 /* dock */
-#dock { display: flex; padding: 0 6px var(--bot); background: #000; border-top: 1px solid var(--line); }
+#dock { display: flex; padding: 0 6px var(--bot); background: rgba(9, 11, 15, .94); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--line); }
 #dock button { flex: 1; height: var(--dock); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 550; color: var(--faint); }
 #dock svg { width: 24px; height: 24px; } #dock button.on { color: var(--ink); } #dock button.on svg { stroke-width: 2.4; }
 
@@ -216,8 +218,13 @@ textarea.input { padding: 12px 14px; min-height: 96px; }
 .dot-stab { background: #4e8acc; }
 .warn-box { background: rgba(218, 34, 22, 0.12); border: 1px solid rgba(218, 34, 22, 0.35); border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.45; color: var(--ink); }
 
-.stage.atlas { background: radial-gradient(circle at 48% 42%, #f7f8fa 0%, #e7ebf0 62%, #d5dce4 100%); }
-.stage.atlas::after { height: 28%; background: linear-gradient(transparent, rgba(0, 0, 0, .88) 72%, #000 100%); }
-.stage.atlas .tools button { background: rgba(20, 24, 31, .78); color: #fff; }
-.stage.atlas .tools button.on { background: #14181f; color: #fff; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .85); }
-.mv-labels { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.stage.atlas { background: radial-gradient(circle at 48% 40%, #f1f4f8 0%, #e2e7ee 58%, #cfd6e0 100%); }
+.stage.atlas::after { height: 30%; background: linear-gradient(transparent, rgba(7, 8, 10, .82) 66%, #07080a 100%); }
+.stage.atlas .tools button { background: rgba(15, 18, 25, .82); color: #f8fafc; border: 1px solid rgba(255, 255, 255, .18); box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+.stage.atlas .tools button.on { background: #e52018; color: #fff; border-color: rgba(255, 255, 255, .35); }
+.mv-labels { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; stroke: none; }
+.mv-labels text { stroke: none !important; }
+.btn { box-shadow: 0 4px 14px rgba(229, 32, 24, .24); }
+.btn.alt, .btn.white { box-shadow: none; }
+.tip-card { background: linear-gradient(180deg, #14171e 0%, #101217 100%); border: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 6px 20px rgba(0, 0, 0, .28); }
+.up-banner { background: linear-gradient(135deg, rgba(229, 32, 24, .18), rgba(229, 32, 24, .08)); border: 1px solid rgba(255, 69, 58, .38); box-shadow: 0 4px 16px rgba(229, 32, 24, .14); }

@@ -44,6 +44,22 @@
     return '<li><button type="button" class="row" data-do="' + (act || 'move') + '" data-arg="' + ex.id + '">' + App.thumb(ex) + '<div class="grow"><h3>' + esc(ex.name) + '</h3><p>' + App.reps(it) + '</p></div>' + (val ? '<div class="val">' + val + '</div>' : '') + '</button></li>';
   };
 
+  function renderUpdateBanner() {
+    var up = Up ? Up.getStatus() : null;
+    if (!up || !up.latest) return '';
+    if (up.downloading) {
+      return '<div class="pad" style="padding-top:14px"><div class="up-banner"><div class="grow"><b>Downloading ' + esc(up.latest.tag) + ' · ' + up.downloadPct + '%</b><div class="meter" style="margin-top:8px"><i style="width:' + up.downloadPct + '%"></i></div></div></div></div>';
+    }
+    if (up.downloadedReady) {
+      return '<div class="pad" style="padding-top:14px"><button type="button" class="up-banner" data-do="upInstall"><div class="grow"><b>' + esc(up.latest.tag) + ' ready to install</b><p class="dim small" style="margin:2px 0 0">Tap to launch Android installer</p></div><span class="hot" style="font-weight:700;font-size:14px">Install</span></button></div>';
+    }
+    if (up.state === 'update_available') {
+      return '<div class="pad" style="padding-top:14px"><button type="button" class="up-banner" data-do="patchNotes"><div class="grow"><b>Update ' + esc(up.latest.tag) + ' available</b><p class="dim small" style="margin:2px 0 0">Tap for patch notes &amp; one-tap install</p></div><span class="hot" style="font-weight:700;font-size:14px">Update</span></button></div>';
+    }
+    return '';
+  }
+  if (Up && Up.subscribe) Up.subscribe(function () { var el = document.getElementById('today-up'); if (el) el.innerHTML = renderUpdateBanner(); });
+
   App.views.today = {
     html: function () {
       var s = App.state, t = App.suggested(), now = App.now(), W = Coach.WEEKS[Coach.blockWeek(s)], aw = s.activeWorkout, eaten = Food.total(s.food[App.day()]), aim = Food.targets(s, now), tip = Coach.advice(s, now)[0], rdy = Coach.readiness(s, now);
@@ -58,7 +74,7 @@
         sub = t.done && t.done.length ? App.plural(t.done.reduce(function (n, x) { return n + x.completedSets; }, 0), 'set') + ' in the log. Eat, sleep, grow.' : t.next ? s.program.days[t.next.dayIndex].title + ' is next, on ' + App.date(t.next.key, { weekday: 'long' }) + '.' : 'Build a plan to get started.';
         go = '<button type="button" class="btn alt" data-do="chooseDay">Train anyway</button>';
       } else { title = esc(t.plan.title); sub = App.plural(t.plan.exercises.length, 'lift') + ', about ' + Coach.minutes(t.plan.exercises) + ' minutes'; go = '<div class="btns"><button type="button" class="btn" style="flex:2" data-do="start">Start</button><button type="button" class="btn alt" data-do="adjust">' + (t.changed ? 'Adjusted' : 'Adjust') + '</button></div>'; }
-      var up = Up ? Up.getStatus() : null, upBar = up && up.state === 'update_available' && up.latest ? '<div class="pad" style="padding-top:14px"><button type="button" class="up-banner" data-do="patchNotes"><div class="grow"><b>Update ' + esc(up.latest.tag) + ' available</b><p class="dim small" style="margin:2px 0 0">Tap to view patch notes &amp; install</p></div><span class="hot" style="font-weight:700;font-size:14px">View</span></button></div>' : '';
+      var upBar = '<div id="today-up">' + renderUpdateBanner() + '</div>';
       var tipIdx = (Math.floor(now / 864e5) + (s.lastTipIdx || 0)) % TIPS.length, dailyTip = s.tipsEnabled !== false ? TIPS[tipIdx] : null;
       return '<div class="stage" style="height:min(64vh, 560px)"><canvas id="hero" aria-hidden="true"></canvas><div class="tools" style="right:4px;top:8px"><button type="button" data-do="settings" aria-label="Settings" style="background:none;padding:0 12px">' + App.icon('gear') + '</button></div><div class="over" style="padding-bottom:4px"><h1>' + title + '</h1><p class="lede" style="margin:8px 0 18px">' + sub + '</p>' + go + '</div></div>' +
         upBar +

@@ -347,12 +347,33 @@ public class IronPulseBridge {
                 if (status == 200) {
                     final String b64 = toB64(body);
                     evalJs("window.IronPulseUpdater && window.IronPulseUpdater.onReleaseCheckResult('" + b64 + "')");
-                } else if (status == 404) {
-                    final String b64 = toB64("NO_RELEASE_YET");
-                    evalJs("window.IronPulseUpdater && window.IronPulseUpdater.onReleaseCheckError('" + b64 + "')");
                 } else {
-                    final String b64 = toB64("GitHub API HTTP " + status);
-                    evalJs("window.IronPulseUpdater && window.IronPulseUpdater.onReleaseCheckError('" + b64 + "')");
+                    // Fallback to CDN-cached raw version.json when GitHub API is rate-limited (403/429) or unavailable
+                    HttpURLConnection rawConn = null;
+                    try {
+                        String rawUrl = "https://raw.githubusercontent.com/" + repo + "/main/version.json";
+                        rawConn = openFollowingRedirects(rawUrl, "application/json", true);
+                        int rawStatus = rawConn.getResponseCode();
+                        if (rawStatus == 200) {
+                            ByteArrayOutputStream rawOut = new ByteArrayOutputStream();
+                            try (InputStream rin = rawConn.getInputStream()) {
+                                byte[] rbuf = new byte[4096];
+                                int rread;
+                                while ((rread = rin.read(rbuf)) != -1) rawOut.write(rbuf, 0, rread);
+                            }
+                            final String b64 = toB64(rawOut.toString("UTF-8"));
+                            evalJs("window.IronPulseUpdater && window.IronPulseUpdater.onReleaseCheckResult('" + b64 + "')");
+                            return;
+                        }
+                    } catch (Exception ignoredFallback) {
+                    } finally {
+                        if (rawConn != null) rawConn.disconnect();
+                    }
+                    if (status == 404) {
+                        evalJs("window.IronPulseUpdater && window.IronPulseUpdater.onReleaseCheckError('" + toB64("NO_RELEASE_YET") + "')");
+                    } else {
+                        evalJs("window.IronPulseUpdater && window.IronPulseUpdater.onReleaseCheckError('" + toB64("GitHub API HTTP " + status) + "')");
+                    }
                 }
             } catch (Exception e) {
                 final String msg = e.getMessage() != null ? e.getMessage() : "Network unavailable";
@@ -405,6 +426,17 @@ public class IronPulseBridge {
                     fos.flush();
                 }
 
+                if (!partFile.exists() || partFile.length() < 102400L) {
+                    partFile.delete();
+                    throw new Exception("Downloaded update file is incomplete or corrupted");
+                }
+                byte[] magic = new byte[4];
+                try (java.io.FileInputStream fis = new java.io.FileInputStream(partFile)) {
+                    if (fis.read(magic) < 4 || magic[0] != 0x50 || magic[1] != 0x4B || magic[2] != 0x03 || magic[3] != 0x04) {
+                        partFile.delete();
+                        throw new Exception("Downloaded file is not a valid Android APK package");
+                    }
+                }
                 if (target.exists()) target.delete();
                 if (!partFile.renameTo(target)) {
                     throw new Exception("Failed to finalize update APK file");

@@ -1,8 +1,8 @@
 (function (root) {
   'use strict';
 
-  var FALLBACK_VERSION = '3.2.0';
-  var FALLBACK_CODE = 30200;
+  var FALLBACK_VERSION = '3.5.3';
+  var FALLBACK_CODE = 30503;
   var FALLBACK_REPO = 'Kakashimoto14/IronPulse';
 
   var listeners = [];
@@ -106,8 +106,11 @@
 
     try {
       var rel = typeof jsonText === 'string' ? JSON.parse(jsonText) : jsonText;
-      var tag = rel.tag_name || rel.name || '';
-      var latestVer = normalizeVersion(tag);
+      var isRawMeta = !rel.tag_name && !!rel.version;
+      var repoSlug = rel.repo || getDefaultRepo();
+      var tag = isRawMeta ? ('v' + normalizeVersion(rel.version)) : (rel.tag_name || rel.name || '');
+      var latestVer = normalizeVersion(isRawMeta ? rel.version : tag);
+      var remoteCode = Number(rel.versionCode) || 0;
       var assets = Array.isArray(rel.assets) ? rel.assets : [];
       var apkAsset = assets.find(function (a) {
         return a && a.name && /\.apk$/i.test(a.name) && a.browser_download_url;
@@ -118,18 +121,22 @@
       status.signingMismatch = false;
       status.remoteSigningSha256 = '';
 
+      var fallbackApkUrl = 'https://github.com/' + repoSlug + '/releases/download/' + tag + '/IronPulse-' + tag + '.apk';
       status.latest = {
         tag: tag || ('v' + latestVer),
         version: latestVer,
+        versionCode: remoteCode,
         name: rel.name || tag || 'New Release',
-        notes: (rel.body || 'Bug fixes, performance enhancements, and training engine upgrades.').trim(),
-        htmlUrl: rel.html_url || ('https://github.com/' + getDefaultRepo() + '/releases'),
-        apkUrl: apkAsset ? apkAsset.browser_download_url : null,
-        apkName: apkAsset ? apkAsset.name : null,
+        notes: String(rel.body || rel.changelog || 'Bug fixes, performance enhancements, and training engine upgrades.').trim(),
+        htmlUrl: rel.html_url || ('https://github.com/' + repoSlug + '/releases/tag/' + tag),
+        apkUrl: apkAsset ? apkAsset.browser_download_url : (isRawMeta ? fallbackApkUrl : null),
+        apkName: apkAsset ? apkAsset.name : ('IronPulse-' + tag + '.apk'),
         apkSize: apkAsset ? (Number(apkAsset.size) || 0) : 0
       };
 
-      if (compareSemver(latestVer, getCurrentVersion()) > 0) {
+      var semverNewer = compareSemver(latestVer, getCurrentVersion()) > 0;
+      var codeNewer = remoteCode > 0 && remoteCode > getCurrentVersionCode();
+      if (semverNewer || codeNewer) {
         status.state = 'update_available';
         if (metaAsset && root.IronPulseBridge && root.IronPulseBridge.fetchReleaseVersionMeta) {
           root.IronPulseBridge.fetchReleaseVersionMeta(metaAsset.browser_download_url);

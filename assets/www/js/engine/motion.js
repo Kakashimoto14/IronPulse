@@ -333,14 +333,14 @@
       legs: both({ f: [0.09, toeZ - 0.13], h: footY, lift: 62, yaw: 0, k: [0, -1, 0.2] }) };
   }
   function floorHands(x, z, e, y, turn) { return both({ w: [x, 0.055 + (y || 0), z - 0.03], pt: norm([turn || 0, -0.02, 1]), pn: [0, -1, 0], e: e, flat: true }); }
-  def('pushup', { cam: [62, 14, 2.9, 0.36, 0.05], hands: 'flat', pose: function (p) { return plank(mix(30.5, 9.5, p), 0, -0.93, floorHands(0.26, 0.43, [0.55, 0.35, -1])); } });
-  def('pushup_diamond', { cam: [42, 18, 2.9, 0.36, 0.05], hands: 'flat', pose: function (p) { return plank(mix(29.5, 10, p), 0, -0.93, floorHands(0.08, 0.42, [0.45, 0.3, -1], 0, -0.5)); } });
+  def('pushup', { cam: [62, 14, 2.9, 0.36, 0.05], hands: 'flat', pose: function (p) { return plank(mix(20.5, 8.5, p), 0, -0.93, floorHands(0.26, 0.42, [0.55, 0.35, -1])); } });
+  def('pushup_diamond', { cam: [42, 18, 2.9, 0.36, 0.05], hands: 'flat', pose: function (p) { return plank(mix(21.2, 8.5, p), 0, -0.93, floorHands(0.09, 0.41, [0.45, 0.3, -1], 0, -0.5)); } });
   def('pushup_decline', { cam: [62, 14, 3.0, 0.42, 0.05], hands: 'flat', gear: function (g) { g.box(0, 0.19, -1.02, 0.6, 0.38, 0.44, 'box'); },
-    pose: function (p) { return plank(mix(14.5, -3.5, p), 0.38, -0.94, floorHands(0.26, 0.42, [0.55, 0.3, -1])); } });
+    pose: function (p) { return plank(mix(4.8, -5.5, p), 0.38, -0.94, floorHands(0.26, 0.42, [0.55, 0.3, -1])); } });
   def('pushup_incline', { cam: [62, 12, 3.0, 0.5, 0.05], hands: 'flat', gear: function (g) { g.box(0, 0.2, 0.42, 0.9, 0.4, 0.36, 'box'); },
-    pose: function (p) { return plank(mix(47, 27, p), 0, -0.86, floorHands(0.27, 0.38, [0.58, 0.35, -1], 0.4)); } });
+    pose: function (p) { return plank(mix(39.2, 25.5, p), 0, -0.86, floorHands(0.27, 0.38, [0.58, 0.35, -1], 0.4)); } });
   def('pike_pushup', { cam: [66, 10, 2.9, 0.48, 0], hands: 'flat', pose: function (p) {
-    return { P: [0, mix(0.95, 0.78, p), mix(-0.15, -0.06, p)], R: [mix(124, 134, p), 0, 0], S: [mix(6, 12, p), 0, 0], N: mix(2, -10, p), arms: floorHands(0.27, 0.5, [0.85, 0.25, -0.6]),
+    return { P: [0, mix(0.86, 0.72, p), mix(-0.15, -0.06, p)], R: [mix(124, 134, p), 0, 0], S: [mix(6, 12, p), 0, 0], N: mix(2, -10, p), arms: floorHands(0.27, 0.46, [0.85, 0.25, -0.6]),
       legs: both({ f: [0.1, -0.66], lift: 42, yaw: 0, k: [0, 0, 1] }) }; } });
   def('dip', { cam: [40, 10, 3.05, 1.14, 0], gear: function (g) {
       [-0.3, 0.3].forEach(function (x) { g.rod([x, 1.06, -0.36], [x, 1.06, 0.36], 0.018, 'steel'); [-0.32, 0.32].forEach(function (z) { g.rod([x * 1.1, 0, z], [x, 1.06, z], 0.026, 'frame'); }); g.box(x * 1.1, 0.02, 0, 0.07, 0.04, 0.9, 'frame'); }); },
@@ -498,7 +498,7 @@
     pose: function (p) { var L = guard('L'), R = guard('R'); R = { g: mix3([-0.22, 1.39, 0.26], [0.0, 1.46, 0.8], p), a: norm(mix3([0.4, 1, 0], [1, 0.12, 0], p)), e: [-0.6, -1, -0.1], reach: 14 * p }; return fighter(p, mix(-8, 46, p), { L: L, R: R }); } });
   def('boxing', { lift: true, speed: 1.6, cam: [28, 6, 3.2, 1.05, 0.1], gear: function (g) { g.dumbbell('L', 0.55); g.dumbbell('R', 0.55); },
     pose: function (p) { var L = { g: mix3([0.1, 1.5, 0.3], [0.04, 1.5, 0.86], p), a: norm(mix3([-0.35, 1, 0.1], [-1, 0.12, 0], p)), e: [0.6, -1, 0], reach: 12 * p }; return fighter(p, mix(2, -10, p), { L: L, R: guard('R', { x: 0.02, z: -0.02 }) }); } });
-  def('mountain_climber', { lift: true, speed: 1.6, cam: [62, 12, 2.9, 0.4, 0.05], hands: 'flat', pose: function (p) { var o = plank(30.5, 0, -0.93, floorHands(0.24, 0.42, [0.5, 0.3, -1]), { pike: 3 });
+  def('mountain_climber', { lift: true, speed: 1.6, cam: [62, 12, 2.9, 0.4, 0.05], hands: 'flat', pose: function (p) { var o = plank(22.0, 0, -0.93, floorHands(0.24, 0.42, [0.5, 0.3, -1]), { pike: 3 });
       var up = function (s, t) { return { ank: [s * 0.1, mix(0.12, 0.26, Math.sin(t * Math.PI / 2)), mix(-0.98, -0.28, t)], foot: [mix(64, 40, t), 0, 0], yaw: 0, k: [0, -0.4, 1] }; }; o.legs = { L: up(1, p), R: up(-1, 1 - p) }; return o; } });
 
   // Core

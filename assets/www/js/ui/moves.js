@@ -80,19 +80,21 @@
         function drawLabels() {
           if (!lblSvg) return;
           if (!labels || !muscles || !s || !s.projectLabels) { lblSvg.innerHTML = ''; return; }
-          var pts = s.projectLabels(ex), w = lblSvg.clientWidth || 320, h = lblSvg.clientHeight || 400;
+          var pts = s.projectLabels(ex), h = lblSvg.clientHeight || 400;
           if (!pts.length) { lblSvg.innerHTML = ''; return; }
+          pts = pts.slice(0, 4);
           pts.sort(function (a, b) { return a.y - b.y; });
-          var usedY = [], svg = '';
-          pts.forEach(function (pt) {
-            var ty = Math.max(22, Math.min(h - 92, pt.y));
-            usedY.forEach(function (uy) { if (Math.abs(ty - uy) < 22) ty = uy + 22; });
-            usedY.push(ty);
-            var lx = 10, col = pt.tier === 'pri' ? '#c9231b' : '#b8531e';
-            svg += '<line x1="' + (lx + 4) + '" y1="' + ty.toFixed(1) + '" x2="' + pt.x.toFixed(1) + '" y2="' + pt.y.toFixed(1) + '" stroke="rgba(20,24,31,0.72)" stroke-width="1.2"/>';
-            svg += '<circle cx="' + pt.x.toFixed(1) + '" cy="' + pt.y.toFixed(1) + '" r="3" fill="' + col + '" stroke="#fff" stroke-width="1"/>';
-            svg += '<rect x="' + lx + '" y="' + (ty - 10).toFixed(1) + '" rx="4" width="' + (pt.name.length * 6.4 + 12).toFixed(0) + '" height="19" fill="rgba(255,255,255,0.88)" stroke="rgba(20,24,31,0.22)" stroke-width="0.8"/>';
-            svg += '<text x="' + (lx + 6) + '" y="' + (ty + 3.5).toFixed(1) + '" font-size="10.5" font-weight="700" fill="' + col + '" font-family="system-ui,-apple-system,sans-serif">' + esc(pt.name) + '</text>';
+          var topY = 18, step = 27, maxY = Math.max(120, h - 135), svg = '';
+          pts.forEach(function (pt, idx) {
+            var ty = Math.min(maxY, topY + idx * step);
+            var lx = 12, dotCol = pt.tier === 'pri' ? '#ff3b30' : '#ff9f0a';
+            var pw = Math.max(76, Math.round(pt.name.length * 6.3 + 24));
+            var rx = lx + pw;
+            svg += '<path d="M' + rx + ' ' + ty.toFixed(1) + ' L' + (rx + 10) + ' ' + ty.toFixed(1) + ' L' + pt.x.toFixed(1) + ' ' + pt.y.toFixed(1) + '" fill="none" stroke="rgba(17,21,29,0.78)" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>';
+            svg += '<circle cx="' + pt.x.toFixed(1) + '" cy="' + pt.y.toFixed(1) + '" r="3.6" fill="' + dotCol + '" stroke="#ffffff" stroke-width="1.4"/>';
+            svg += '<rect x="' + lx + '" y="' + (ty - 11).toFixed(1) + '" rx="6" width="' + pw + '" height="22" fill="rgba(14,17,23,0.92)" stroke="rgba(255,255,255,0.16)" stroke-width="0.9"/>';
+            svg += '<circle cx="' + (lx + 9) + '" cy="' + ty.toFixed(1) + '" r="3.2" fill="' + dotCol + '" stroke="none"/>';
+            svg += '<text x="' + (lx + 17) + '" y="' + (ty + 3.6).toFixed(1) + '" font-size="10.5" font-weight="700" fill="#f8fafc" stroke="none" font-family="Archivo,system-ui,-apple-system,sans-serif">' + esc(pt.name) + '</text>';
           });
           lblSvg.innerHTML = svg;
         }

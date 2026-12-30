@@ -233,6 +233,17 @@ test('v3.5 3D biomechanics: zero floor clips, zero extreme joint collapse, full 
   const uD = V.norm(V.sub(dlBot.farm1L.p, dlBot.uarm1L.p)), fD = V.norm(V.sub(dlBot.handL.p, dlBot.farm1L.p));
   const dlArm = Math.acos(Math.max(-1, Math.min(1, V.dot(uD, fD)))) * 180 / Math.PI;
   assert(dlArm < 18, 'Deadlift bottom arms must stay straight, got ' + dlArm.toFixed(1));
+  // Floor-contact push-up & mountain climber lock check (zero floating/explosive lift-off)
+  ['male', 'female'].forEach(sex => {
+    const Js = global.IronPulseBodies[sex].head.joints, sc = Motion.SCALE[sex];
+    [['pushup', 0.055], ['pushup_diamond', 0.055], ['pushup_decline', 0.055], ['pushup_incline', 0.455], ['pike_pushup', 0.055], ['mountain_climber', 0.055]].forEach(([name, expY]) => {
+      [0, 0.25, 0.5, 0.75, 1].forEach(p => {
+        const W = Motion.solve(Js, Motion.MOVES[name].pose(p), sc, { still: true });
+        const err = Math.abs(W.handL.p[1] - expY * sc);
+        assert(err <= 0.015, sex + ' ' + name + ' p=' + p + ' floating hand error: ' + err.toFixed(3));
+      });
+    });
+  });
 });
 
 if (!process.exitCode) console.log('\nAll ' + n + ' checks passed');
